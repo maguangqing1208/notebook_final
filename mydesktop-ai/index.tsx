@@ -1,3 +1,97 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:e88c8b7a92062b230d296ee9ad26a2fda6252e532d3f8dc9966d2929d3fa3a81
-size 3191
+
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App, { createDefaultWorkspace } from './App';
+import type { WorkspaceState } from './App';
+import { AuthGate } from './components/AuthGate';
+import { authService, type AppSession } from './services/authService';
+import { workspaceService } from './services/workspaceService';
+
+const SAVE_DEBOUNCE_MS = 800;
+const serializeWorkspace = (workspace: WorkspaceState) => JSON.stringify(workspace);
+
+const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
+  const [loading, setLoading] = React.useState(true);
+  const [workspace, setWorkspace] = React.useState<WorkspaceState | null>(null);
+  const saveTimerRef = React.useRef<number | null>(null);
+  const latestWorkspaceRef = React.useRef<WorkspaceState | null>(null);
+  const lastSavedSignatureRef = React.useRef('');
+
+  React.useEffect(() => {
+    let mounted = true;
+
+    const loadWorkspace = async () => {
+      const saved = await workspaceService.getWorkspace();
+      if (!mounted) return;
+      const initialWorkspace = saved ?? createDefaultWorkspace();
+      latestWorkspaceRef.current = initialWorkspace;
+      lastSavedSignatureRef.current = serializeWorkspace(initialWorkspace);
+      setWorkspace(initialWorkspace);
+      setLoading(false);
+    };
+
+    loadWorkspace();
+
+    return () => {
+      mounted = false;
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [session.user.id]);
+
+  const handleWorkspaceChange = React.useCallback(
+    (next: WorkspaceState) => {
+      latestWorkspaceRef.current = next;
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = window.setTimeout(() => {
+        const pending = latestWorkspaceRef.current ?? next;
+        const signature = serializeWorkspace(pending);
+        if (signature === lastSavedSignatureRef.current) return;
+        void workspaceService.saveWorkspace(pending).then((ok) => {
+          if (ok) lastSavedSignatureRef.current = signature;
+        });
+      }, SAVE_DEBOUNCE_MS);
+    },
+    []
+  );
+
+  const handleSignOut = async () => {
+    await authService.signOut();
+    window.location.reload();
+  };
+
+  const userDisplayName =
+    session.user.user_metadata?.name ||
+    session.user.user_metadata?.full_name ||
+    session.user.email ||
+    session.user.phone ||
+    session.user.id;
+
+  if (loading || !workspace) {
+    return (
+      <div className="h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center">
+        <div className="w-10 h-10 border-4 border-indigo-600/20 border-t-indigo-500 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <App
+      initialWorkspace={workspace}
+      onWorkspaceChange={handleWorkspaceChange}
+      userDisplayName={userDisplayName}
+      onSignOut={handleSignOut}
+    />
+  );
+};
+
+const rootElement = document.getElementById('root');
+if (!rootElement) {
+  throw new Error("Could not find root element to mount to");
+}
+
+const root = ReactDOM.createRoot(rootElement);
+root.render(
+  <React.StrictMode>
+    <AuthGate>{(session) => <WorkspaceShell session={session} />}</AuthGate>
+  </React.StrictMode>
+);

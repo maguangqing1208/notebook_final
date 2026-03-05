@@ -1,3 +1,24 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:ad7beb22ff14202b70bb903b58464c87083d7f8a4aa2bd1d5563fac9109ebfa9
-size 708
+import type { WorkspaceState } from '../App';
+import { apiGet, apiPost } from './apiClient';
+
+export const workspaceService = {
+  async getWorkspace(): Promise<WorkspaceState | null> {
+    try {
+      const data = await apiGet<{ workspace: WorkspaceState | null }>('/api/workspace', true);
+      return data.workspace ?? null;
+    } catch (error) {
+      console.error('Failed to load workspace:', error);
+      return null;
+    }
+  },
+
+  async saveWorkspace(workspace: WorkspaceState): Promise<boolean> {
+    try {
+      await apiPost('/api/workspace', { workspace }, true);
+      return true;
+    } catch (error) {
+      console.error('Failed to save workspace:', error);
+      return false;
+    }
+  },
+};
