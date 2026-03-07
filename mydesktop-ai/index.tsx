@@ -1,11 +1,12 @@
 
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App, { createDefaultWorkspace } from './App';
 import type { WorkspaceState } from './App';
 import { AuthGate } from './components/AuthGate';
 import { authService, type AppSession } from './services/authService';
 import { workspaceService } from './services/workspaceService';
+
+const App = React.lazy(() => import('./App'));
 
 const SAVE_DEBOUNCE_MS = 800;
 const serializeWorkspace = (workspace: WorkspaceState) => JSON.stringify(workspace);
@@ -23,10 +24,9 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
     const loadWorkspace = async () => {
       const saved = await workspaceService.getWorkspace();
       if (!mounted) return;
-      const initialWorkspace = saved ?? createDefaultWorkspace();
-      latestWorkspaceRef.current = initialWorkspace;
-      lastSavedSignatureRef.current = serializeWorkspace(initialWorkspace);
-      setWorkspace(initialWorkspace);
+      latestWorkspaceRef.current = saved;
+      lastSavedSignatureRef.current = saved ? serializeWorkspace(saved) : '';
+      setWorkspace(saved);
       setLoading(false);
     };
 
@@ -66,7 +66,7 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
     session.user.phone ||
     session.user.id;
 
-  if (loading || !workspace) {
+  if (loading) {
     return (
       <div className="h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center">
         <div className="w-10 h-10 border-4 border-indigo-600/20 border-t-indigo-500 rounded-full animate-spin" />
@@ -75,12 +75,20 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
   }
 
   return (
-    <App
-      initialWorkspace={workspace}
-      onWorkspaceChange={handleWorkspaceChange}
-      userDisplayName={userDisplayName}
-      onSignOut={handleSignOut}
-    />
+    <React.Suspense
+      fallback={
+        <div className="h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center">
+          <div className="w-10 h-10 border-4 border-indigo-600/20 border-t-indigo-500 rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <App
+        initialWorkspace={workspace}
+        onWorkspaceChange={handleWorkspaceChange}
+        userDisplayName={userDisplayName}
+        onSignOut={handleSignOut}
+      />
+    </React.Suspense>
   );
 };
 
