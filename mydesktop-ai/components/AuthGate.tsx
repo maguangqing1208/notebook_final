@@ -72,7 +72,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   return (
     <div className="h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center p-6">
-      <div className="relative overflow-hidden w-full max-w-md scale-[1.5] origin-center rounded-3xl border border-slate-800 bg-slate-950/90 backdrop-blur p-8 shadow-2xl">
+      <div className="relative overflow-hidden w-full max-w-md scale-[1.35] origin-center rounded-3xl border border-slate-800 bg-slate-950/90 backdrop-blur p-8 shadow-2xl">
         <p className="pointer-events-none absolute left-6 right-6 top-6 z-0 text-transparent opacity-30 [font-family:'Courier_New',monospace] text-[24px] font-black leading-none tracking-[0.1em] whitespace-nowrap [text-shadow:2px_0_0_rgba(255,255,255,0.96),-2px_0_0_rgba(255,255,255,0.96),0_2px_0_rgba(255,255,255,0.96),0_-2px_0_rgba(255,255,255,0.96),2px_2px_0_rgba(255,255,255,0.96),-2px_2px_0_rgba(255,255,255,0.96),2px_-2px_0_rgba(255,255,255,0.96),-2px_-2px_0_rgba(255,255,255,0.96)]">
           {pixelTitle}
         </p>
