@@ -48,6 +48,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       if (lower.includes('email not confirmed')) {
         setCanResendVerification(true);
         setMessage('Email not confirmed. Please verify your email, or click below to resend verification email.');
+      } else if (lower.includes('invalid login credentials')) {
+        setMessage('invalid login credentials');
       } else if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
         setMessage('Cannot connect to login service. Please ensure backend is running: npm run dev:server');
       } else {
