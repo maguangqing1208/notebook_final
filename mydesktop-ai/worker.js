@@ -43,30 +43,56 @@ function json(status, payload) {
   });
 }
 
-function requiredEnv(env, key) {
-  const v = env[key];
-  if (!v) throw new Error(`Missing required env: ${key}`);
+function envValue(env, keys) {
+  for (const key of keys) {
+    const value = env[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+function requiredEnv(env, key, aliases = []) {
+  const v = envValue(env, [key, ...aliases]);
+  if (!v) {
+    throw new Error(
+      `Missing required env: ${key}. ` +
+      `Set Worker runtime variables in Cloudflare (Production). ` +
+      `If deploying with Wrangler, use 'npx wrangler deploy --keep-vars'.`
+    );
+  }
   return v;
 }
 
 function getAnon(env) {
-  return createClient(requiredEnv(env, "SUPABASE_URL"), requiredEnv(env, "SUPABASE_ANON_KEY"), {
+  return createClient(
+    requiredEnv(env, "SUPABASE_URL", ["VITE_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+    requiredEnv(env, "SUPABASE_ANON_KEY", ["VITE_SUPABASE_ANON_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY"]),
+    {
     auth: { persistSession: false, autoRefreshToken: false },
-  });
+    }
+  );
 }
 
 function getAdmin(env) {
   if (!env.SUPABASE_SERVICE_ROLE_KEY) return null;
-  return createClient(requiredEnv(env, "SUPABASE_URL"), env.SUPABASE_SERVICE_ROLE_KEY, {
+  return createClient(
+    requiredEnv(env, "SUPABASE_URL", ["VITE_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+    env.SUPABASE_SERVICE_ROLE_KEY,
+    {
     auth: { persistSession: false, autoRefreshToken: false },
-  });
+    }
+  );
 }
 
 function getUserClient(env, token) {
-  return createClient(requiredEnv(env, "SUPABASE_URL"), requiredEnv(env, "SUPABASE_ANON_KEY"), {
+  return createClient(
+    requiredEnv(env, "SUPABASE_URL", ["VITE_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+    requiredEnv(env, "SUPABASE_ANON_KEY", ["VITE_SUPABASE_ANON_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY"]),
+    {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
-  });
+    }
+  );
 }
 
 function model(env) {
@@ -225,6 +251,19 @@ async function handleApi(request, env) {
   const method = request.method.toUpperCase();
 
   try {
+    if (path === "/api/_env" && method === "GET") {
+      return json(200, {
+        has_SUPABASE_URL: !!envValue(env, ["SUPABASE_URL", "VITE_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+        has_SUPABASE_ANON_KEY: !!envValue(env, [
+          "SUPABASE_ANON_KEY",
+          "VITE_SUPABASE_ANON_KEY",
+          "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+        ]),
+        has_SUPABASE_SERVICE_ROLE_KEY: !!env.SUPABASE_SERVICE_ROLE_KEY,
+        has_GEMINI_API_KEY: !!env.GEMINI_API_KEY,
+      });
+    }
+
     const anon = getAnon(env);
     const admin = getAdmin(env);
 
