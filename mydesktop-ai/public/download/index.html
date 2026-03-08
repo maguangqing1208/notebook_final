@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MyDesktop Downloads</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: radial-gradient(1200px 700px at 10% 0%, #1e293b 0%, #020617 60%);
+        color: #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        width: min(720px, 100%);
+        border: 1px solid rgba(100, 116, 139, 0.35);
+        border-radius: 20px;
+        background: rgba(2, 6, 23, 0.86);
+        box-shadow: 0 20px 70px rgba(0, 0, 0, 0.45);
+        padding: 24px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 24px;
+      }
+      p {
+        margin: 0;
+        color: rgba(226, 232, 240, 0.72);
+      }
+      .apps {
+        margin-top: 18px;
+        display: grid;
+        gap: 12px;
+      }
+      .app {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border: 1px solid rgba(71, 85, 105, 0.45);
+        border-radius: 14px;
+        background: rgba(15, 23, 42, 0.75);
+        padding: 14px 16px;
+      }
+      .tag {
+        font-size: 12px;
+        color: rgba(148, 163, 184, 0.9);
+        margin-bottom: 2px;
+      }
+      .name {
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .count {
+        font-size: 12px;
+        color: rgba(148, 163, 184, 0.9);
+        margin-left: 6px;
+      }
+      .btn {
+        border: 1px solid rgba(129, 140, 248, 0.6);
+        background: rgba(99, 102, 241, 0.15);
+        color: #c7d2fe;
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .btn:disabled {
+        cursor: default;
+        opacity: 0.6;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>Download MyDesktop</h1>
+      <p>Choose your platform. Android is available now, iOS will be released later.</p>
+      <section class="apps">
+        <article class="app">
+          <div>
+            <div class="tag">Android App</div>
+            <div class="name">MyDesktop.apk <span class="count" id="android-download-count">(Downloads: --)</span></div>
+          </div>
+          <button class="btn" id="android-download" type="button">Download</button>
+        </article>
+        <article class="app">
+          <div>
+            <div class="tag">iOS App</div>
+            <div class="name">Coming Soon</div>
+          </div>
+          <button class="btn" type="button" disabled>Pending</button>
+        </article>
+      </section>
+    </main>
+    <script>
+      (function () {
+        var btn = document.getElementById("android-download");
+        var countEl = document.getElementById("android-download-count");
+        if (!btn) return;
+
+        function setCount(value) {
+          if (!countEl) return;
+          countEl.textContent = "(Downloads: " + value + ")";
+        }
+
+        fetch("/api/downloads/app")
+          .then(function (res) {
+            if (!res.ok) throw new Error("bad status");
+            return res.json();
+          })
+          .then(function (data) {
+            var count = data && typeof data.downloads === "number" ? data.downloads : "--";
+            setCount(count);
+          })
+          .catch(function () {
+            setCount("--");
+          });
+
+        btn.addEventListener("click", function () {
+          fetch("/api/downloads/app", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ channel: "download_page_android", ts: new Date().toISOString() }),
+          })
+            .then(function (res) {
+              if (!res.ok) throw new Error("bad status");
+              return res.json();
+            })
+            .then(function (data) {
+              if (data && typeof data.downloads === "number") setCount(data.downloads);
+            })
+            .catch(function () {
+            return null;
+            })
+            .finally(function () {
+              window.location.href = "/downloads/MyDesktop.apk";
+            });
+        });
+      })();
+    </script>
+  </body>
+</html>
