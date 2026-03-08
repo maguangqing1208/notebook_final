@@ -3,6 +3,8 @@ import { apiGet, apiPost } from './apiClient';
 
 const CACHE_PREFIX = 'workspace_cache_v1';
 const DIRTY_PREFIX = 'workspace_dirty_v1';
+const LOCAL_WRITE_DEBOUNCE_MS = 350;
+const pendingLocalWrites = new Map<string, number>();
 
 function cacheKey(userId: string): string {
   return `${CACHE_PREFIX}:${userId}`;
@@ -29,6 +31,17 @@ function writeLocalWorkspace(userId: string, workspace: WorkspaceState): void {
   }
 }
 
+function scheduleLocalWorkspaceWrite(userId: string, workspace: WorkspaceState): void {
+  const key = cacheKey(userId);
+  const prev = pendingLocalWrites.get(key);
+  if (prev) window.clearTimeout(prev);
+  const timer = window.setTimeout(() => {
+    writeLocalWorkspace(userId, workspace);
+    pendingLocalWrites.delete(key);
+  }, LOCAL_WRITE_DEBOUNCE_MS);
+  pendingLocalWrites.set(key, timer);
+}
+
 function setDirty(userId: string, dirty: boolean): void {
   try {
     if (dirty) window.localStorage.setItem(dirtyKey(userId), '1');
@@ -47,6 +60,10 @@ function isDirty(userId: string): boolean {
 }
 
 export const workspaceService = {
+  getCachedWorkspace(userId: string): WorkspaceState | null {
+    return readLocalWorkspace(userId);
+  },
+
   async getWorkspace(userId: string): Promise<WorkspaceState | null> {
     try {
       const data = await apiGet<{ workspace: WorkspaceState | null }>('/api/workspace', true);
@@ -60,7 +77,7 @@ export const workspaceService = {
   },
 
   async saveWorkspace(userId: string, workspace: WorkspaceState): Promise<boolean> {
-    writeLocalWorkspace(userId, workspace);
+    scheduleLocalWorkspaceWrite(userId, workspace);
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setDirty(userId, true);

@@ -4785,7 +4785,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                                 onClick={handleEditorClick}
                                 onDoubleClick={handleEditorDoubleClick}
                                 onContextMenu={handleEditorContextMenu}
-                                className="note-editor flex-1 p-4 md:p-8 bg-transparent outline-none leading-relaxed custom-scrollbar text-slate-100 font-sans text-sm overflow-y-auto"
+                                className={`note-editor flex-1 p-4 md:p-8 bg-transparent outline-none leading-relaxed custom-scrollbar text-slate-100 font-sans text-sm ${isPenMode ? 'overflow-hidden' : 'overflow-y-auto'}`}
                                 style={{ minHeight: '100px' }}
                             />
                             

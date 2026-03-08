@@ -8,27 +8,38 @@ import { workspaceService } from './services/workspaceService';
 
 const App = React.lazy(() => import('./App'));
 
-const SAVE_DEBOUNCE_MS = 800;
-const serializeWorkspace = (workspace: WorkspaceState) => JSON.stringify(workspace);
+const SAVE_DEBOUNCE_MS = 1200;
 
 const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
   const [loading, setLoading] = React.useState(true);
   const [workspace, setWorkspace] = React.useState<WorkspaceState | null>(null);
   const saveTimerRef = React.useRef<number | null>(null);
   const latestWorkspaceRef = React.useRef<WorkspaceState | null>(null);
-  const lastSavedSignatureRef = React.useRef('');
+  const pendingVersionRef = React.useRef(0);
+  const savedVersionRef = React.useRef(0);
 
   React.useEffect(() => {
     let mounted = true;
     const userId = session.user.id;
 
     const loadWorkspace = async () => {
+      const cached = workspaceService.getCachedWorkspace(userId);
+      if (cached && mounted) {
+        latestWorkspaceRef.current = cached;
+        setWorkspace(cached);
+        setLoading(false);
+      } else if (mounted) {
+        // Render immediately to avoid blocking on network when there is no cache yet.
+        setWorkspace(null);
+        setLoading(false);
+      }
+
       const saved = await workspaceService.getWorkspace(userId);
       if (!mounted) return;
-      latestWorkspaceRef.current = saved;
-      lastSavedSignatureRef.current = saved ? serializeWorkspace(saved) : '';
-      setWorkspace(saved);
-      setLoading(false);
+      if (saved) {
+        latestWorkspaceRef.current = saved;
+        setWorkspace(saved);
+      }
       void workspaceService.syncPendingWorkspace(userId);
     };
 
@@ -48,14 +59,15 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
 
   const handleWorkspaceChange = React.useCallback(
     (next: WorkspaceState) => {
+      pendingVersionRef.current += 1;
       latestWorkspaceRef.current = next;
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = window.setTimeout(() => {
         const pending = latestWorkspaceRef.current ?? next;
-        const signature = serializeWorkspace(pending);
-        if (signature === lastSavedSignatureRef.current) return;
+        const versionToSave = pendingVersionRef.current;
+        if (versionToSave <= savedVersionRef.current) return;
         void workspaceService.saveWorkspace(session.user.id, pending).then((ok) => {
-          if (ok) lastSavedSignatureRef.current = signature;
+          if (ok) savedVersionRef.current = versionToSave;
         });
       }, SAVE_DEBOUNCE_MS);
     },

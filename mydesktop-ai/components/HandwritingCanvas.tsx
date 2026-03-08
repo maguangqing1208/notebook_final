@@ -296,6 +296,11 @@ export const HandwritingCanvas = forwardRef<HandwritingCanvasRef, HandwritingCan
     const [textEditor, setTextEditor] = useState<{ x: number; y: number; html: string } | null>(null);
     const [textEditorColor, setTextEditorColor] = useState('#ffffff');
     const [textEditorFont, setTextEditorFont] = useState('Inter');
+    const isApp =
+      typeof window !== 'undefined' &&
+      (Boolean((window as any).Capacitor) ||
+        Boolean((window as any).cordova) ||
+        /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
 
     const historyRef = useRef<ImageData[]>([]);
     const historyStepRef = useRef<number>(-1);
@@ -983,8 +988,8 @@ export const HandwritingCanvas = forwardRef<HandwritingCanvasRef, HandwritingCan
     return (
       <div className="flex flex-col h-full bg-transparent overflow-hidden relative">
         {!hideToolbar && (
-          <div className="no-print flex flex-wrap items-center justify-between p-1.5 bg-slate-900/95 border-b border-slate-700/50 backdrop-blur-md z-[110] gap-1">
-            <div className="flex items-center gap-1">
+          <div className="no-print flex flex-col md:flex-row md:items-center md:justify-between p-1.5 bg-slate-900/95 border-b border-slate-700/50 backdrop-blur-md z-[110] gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               <div className="relative flex bg-slate-800 p-1 rounded-2xl border border-slate-700">
                 <button onClick={() => { setTool('pencil'); setInsertTool('none'); setShapePickerOpen(false); setSymbolPickerOpen(false); setHighlighterPickerOpen(false); }} className={`p-2 rounded-xl transition-all ${tool === 'pencil' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-indigo-400'}`} title="Pencil" type="button"><Pencil size={16} /></button>
                 <button onClick={() => { setTool('marker'); setInsertTool('none'); setShapePickerOpen(false); setSymbolPickerOpen(false); setHighlighterPickerOpen(false); }} className={`p-2 rounded-xl transition-all ${tool === 'marker' ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-500 hover:text-emerald-400'}`} title="Marker" type="button"><span className="text-sm font-bold leading-none">▮</span></button>
@@ -1120,14 +1125,23 @@ export const HandwritingCanvas = forwardRef<HandwritingCanvasRef, HandwritingCan
                 <button onClick={undo} className="p-2 text-slate-400 hover:text-white transition-colors" title="Undo" type="button"><Undo size={16} /></button>
                 <button onClick={redo} className="p-2 text-slate-400 hover:text-white transition-colors" title="Redo" type="button"><Redo size={16} /></button>
               </div>
-              <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-2xl border border-slate-700 px-2">
-                <button onClick={() => setLineWidth(Math.max(1, lineWidth - 1))} className="p-1 text-slate-500 hover:text-white" type="button"><Minus size={14} /></button>
-                <span className="text-[10px] font-black w-4 text-center text-slate-300">{lineWidth}</span>
-                <button onClick={() => setLineWidth(Math.min(30, lineWidth + 1))} className="p-1 text-slate-500 hover:text-white" type="button"><Plus size={14} /></button>
-              </div>
+              {!isApp && (
+                <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-2xl border border-slate-700 px-2">
+                  <button onClick={() => setLineWidth(Math.max(1, lineWidth - 1))} className="p-1 text-slate-500 hover:text-white" type="button"><Minus size={14} /></button>
+                  <span className="text-[10px] font-black w-4 text-center text-slate-300">{lineWidth}</span>
+                  <button onClick={() => setLineWidth(Math.min(30, lineWidth + 1))} className="p-1 text-slate-500 hover:text-white" type="button"><Plus size={14} /></button>
+                </div>
+              )}
             </div>
-            <div className="flex items-center gap-1">
-              <div className="flex gap-1 overflow-x-auto max-w-[150px] custom-scrollbar pb-1 px-1">
+            <div className="flex items-center justify-between gap-1 w-full md:w-auto">
+              {isApp && (
+                <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-2xl border border-slate-700 px-2">
+                  <button onClick={() => setLineWidth(Math.max(1, lineWidth - 1))} className="p-1 text-slate-500 hover:text-white" type="button"><Minus size={14} /></button>
+                  <span className="text-[10px] font-black w-4 text-center text-slate-300">{lineWidth}</span>
+                  <button onClick={() => setLineWidth(Math.min(30, lineWidth + 1))} className="p-1 text-slate-500 hover:text-white" type="button"><Plus size={14} /></button>
+                </div>
+              )}
+              <div className="flex gap-1 overflow-x-auto max-w-[56vw] md:max-w-[150px] custom-scrollbar pb-1 px-1">
                 {['#000000', '#ffffff', '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'].map((c) => (
                   <button
                     key={c}
