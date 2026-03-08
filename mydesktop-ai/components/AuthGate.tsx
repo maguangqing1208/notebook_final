@@ -190,9 +190,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
             Resend verification email
           </button>
         )}
-        <p className="mt-6 text-[10px] font-mono text-slate-500">
-          You have 80MB of free space to start your AI desktop
-        </p>
         <div className="mt-auto pt-6 border-t border-slate-800">
           <div className="text-[9px] text-slate-400/60 font-semibold mb-2">Legal & Downloads</div>
           <LegalLinks
