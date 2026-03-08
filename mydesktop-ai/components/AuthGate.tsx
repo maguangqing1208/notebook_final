@@ -74,13 +74,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const pixelTitle = 'A life-changing smart notebook';
   const appDownloadUrl = (import.meta.env.VITE_APP_DOWNLOAD_URL as string | undefined)?.trim() || 'https://mydesktopsolution.com/download';
   const isApp = typeof window !== 'undefined' && Boolean((window as any).Capacitor);
+  const titleClass = "mx-auto max-w-6xl text-slate-500 [font-family:'Courier_New',monospace] text-[clamp(12px,2.5vw,19px)] font-black leading-tight tracking-[0.05em] whitespace-normal blur-[1.25px] [text-shadow:1px_1px_0_rgba(100,116,139,0.48),-1px_1px_0_rgba(51,65,85,0.4),1px_-1px_0_rgba(71,85,105,0.34),-1px_-1px_0_rgba(30,41,59,0.3),0_0_12px_rgba(71,85,105,0.26)]";
+  const titleStroke = '2.25px rgba(100,116,139,0.54)';
 
   return (
     <div className="min-h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center p-4 sm:p-6 overflow-y-auto relative">
       <div className="pointer-events-none absolute inset-x-0 top-16 sm:top-[72px] z-0 px-4 text-center">
         <p
-          className="mx-auto max-w-6xl text-slate-500 [font-family:'Courier_New',monospace] text-[clamp(12px,2.5vw,19px)] font-black leading-tight tracking-[0.05em] whitespace-normal blur-[1.25px] [text-shadow:1px_1px_0_rgba(100,116,139,0.48),-1px_1px_0_rgba(51,65,85,0.4),1px_-1px_0_rgba(71,85,105,0.34),-1px_-1px_0_rgba(30,41,59,0.3),0_0_12px_rgba(71,85,105,0.26)]"
-          style={{ WebkitTextStroke: '2.25px rgba(100,116,139,0.54)' }}
+          className={titleClass}
+          style={{ WebkitTextStroke: titleStroke }}
         >
           {pixelTitle}
         </p>

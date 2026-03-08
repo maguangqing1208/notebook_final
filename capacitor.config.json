@@ -1,5 +1,8 @@
 {
   "appId": "com.mydesktopsolution.app",
   "appName": "MyDesktop Solution",
-  "webDir": "mydesktop-ai/dist"
+  "webDir": "mydesktop-ai/dist",
+  "server": {
+    "url": "https://mydesktopsolution.com/?from=app&v=20260308b"
+  }
 }

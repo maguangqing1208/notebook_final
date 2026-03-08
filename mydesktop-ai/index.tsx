@@ -20,21 +20,29 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
 
   React.useEffect(() => {
     let mounted = true;
+    const userId = session.user.id;
 
     const loadWorkspace = async () => {
-      const saved = await workspaceService.getWorkspace();
+      const saved = await workspaceService.getWorkspace(userId);
       if (!mounted) return;
       latestWorkspaceRef.current = saved;
       lastSavedSignatureRef.current = saved ? serializeWorkspace(saved) : '';
       setWorkspace(saved);
       setLoading(false);
+      void workspaceService.syncPendingWorkspace(userId);
     };
 
     loadWorkspace();
 
+    const onBackOnline = () => {
+      void workspaceService.syncPendingWorkspace(userId);
+    };
+    window.addEventListener('online', onBackOnline);
+
     return () => {
       mounted = false;
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      window.removeEventListener('online', onBackOnline);
     };
   }, [session.user.id]);
 
@@ -46,12 +54,12 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
         const pending = latestWorkspaceRef.current ?? next;
         const signature = serializeWorkspace(pending);
         if (signature === lastSavedSignatureRef.current) return;
-        void workspaceService.saveWorkspace(pending).then((ok) => {
+        void workspaceService.saveWorkspace(session.user.id, pending).then((ok) => {
           if (ok) lastSavedSignatureRef.current = signature;
         });
       }, SAVE_DEBOUNCE_MS);
     },
-    []
+    [session.user.id]
   );
 
   const handleSignOut = async () => {

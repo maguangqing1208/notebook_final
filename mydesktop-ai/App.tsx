@@ -1280,6 +1280,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const [viewMode, setViewMode] = useState<ViewMode>(seededWorkspace.viewMode);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const lastMobileRef = useRef<boolean>(window.innerWidth < 768);
   const [isPenMode, setIsPenMode] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set(['f1']));
@@ -1633,7 +1634,10 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const syncViewport = () => {
       const mobile = window.innerWidth < 768;
       setIsMobile(mobile);
-      setSidebarOpen(!mobile);
+      if (mobile !== lastMobileRef.current) {
+        setSidebarOpen(!mobile);
+        lastMobileRef.current = mobile;
+      }
     };
     syncViewport();
     window.addEventListener('resize', syncViewport);
