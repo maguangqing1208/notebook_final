@@ -8,8 +8,11 @@ type TimelineItem = {
 
 function resolveApiBase(): string {
   const configured = (import.meta.env.VITE_AI_API_BASE_URL as string | undefined)?.trim();
-  if (configured) return configured;
+  if (configured) return configured.replace(/\/+$/, "");
   if (import.meta.env.DEV) return "http://localhost:8787";
+  if (typeof window !== "undefined" && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+    return window.location.origin;
+  }
   return "";
 }
 
@@ -25,8 +28,10 @@ async function postToAI<T>(path: string, body: Record<string, unknown>): Promise
     body: JSON.stringify(body),
   });
 
+  const raw = await response.text();
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+
   if (!response.ok) {
-    const raw = await response.text();
     let message = raw || `AI request failed with ${response.status}`;
     try {
       const parsed = JSON.parse(raw) as { error?: string; message?: string };
@@ -41,7 +46,21 @@ async function postToAI<T>(path: string, body: Record<string, unknown>): Promise
     throw new Error(message);
   }
 
-  return response.json() as Promise<T>;
+  if (!contentType.includes("application/json")) {
+    const rawTrimmed = raw.trim().toLowerCase();
+    if (rawTrimmed.startsWith("<!doctype") || rawTrimmed.startsWith("<html")) {
+      throw new Error(
+        `API ${path} returned HTML instead of JSON. Please set VITE_AI_API_BASE_URL to your backend URL before building mobile APK.`
+      );
+    }
+    throw new Error(`API ${path} returned unexpected content type: ${contentType || "unknown"}`);
+  }
+
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new Error(`API ${path} returned invalid JSON`);
+  }
 }
 
 export const geminiService = {

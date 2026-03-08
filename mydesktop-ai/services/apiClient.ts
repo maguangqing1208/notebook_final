@@ -1,7 +1,10 @@
 function resolveApiBase(): string {
   const configured = (import.meta.env.VITE_AI_API_BASE_URL as string | undefined)?.trim();
-  if (configured) return configured;
+  if (configured) return configured.replace(/\/+$/, "");
   if (import.meta.env.DEV) return "http://localhost:8787";
+  if (typeof window !== "undefined" && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+    return window.location.origin;
+  }
   return "";
 }
 
@@ -9,6 +12,39 @@ const apiBase = resolveApiBase();
 
 const AUTH_TOKEN_KEY = "auth_access_token";
 const REFRESH_TOKEN_KEY = "auth_refresh_token";
+
+async function parseJsonOrThrow<T>(response: Response, path: string): Promise<T> {
+  const raw = await response.text();
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+
+  if (!response.ok) {
+    let message = raw || `Request failed with ${response.status}`;
+    try {
+      const parsed = JSON.parse(raw) as { error?: unknown; message?: unknown };
+      if (typeof parsed.error === "string" && parsed.error.trim()) message = parsed.error.trim();
+      else if (typeof parsed.message === "string" && parsed.message.trim()) message = parsed.message.trim();
+    } catch {
+      // Keep raw fallback.
+    }
+    throw new Error(message);
+  }
+
+  if (!contentType.includes("application/json")) {
+    const rawTrimmed = raw.trim().toLowerCase();
+    if (rawTrimmed.startsWith("<!doctype") || rawTrimmed.startsWith("<html")) {
+      throw new Error(
+        `API ${path} returned HTML instead of JSON. Please set VITE_AI_API_BASE_URL to your backend URL before building mobile APK.`
+      );
+    }
+    throw new Error(`API ${path} returned unexpected content type: ${contentType || "unknown"}`);
+  }
+
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new Error(`API ${path} returned invalid JSON`);
+  }
+}
 
 export function getAuthToken(): string {
   try {
@@ -65,12 +101,7 @@ export async function apiPost<T>(path: string, body: Record<string, unknown>, wi
     body: JSON.stringify(body),
   });
 
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || `Request failed with ${response.status}`);
-  }
-
-  return response.json() as Promise<T>;
+  return parseJsonOrThrow<T>(response, path);
 }
 
 export async function apiGet<T>(path: string, withAuth = false): Promise<T> {
@@ -81,9 +112,5 @@ export async function apiGet<T>(path: string, withAuth = false): Promise<T> {
   }
 
   const response = await fetch(`${apiBase}${path}`, { method: "GET", headers });
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || `Request failed with ${response.status}`);
-  }
-  return response.json() as Promise<T>;
+  return parseJsonOrThrow<T>(response, path);
 }

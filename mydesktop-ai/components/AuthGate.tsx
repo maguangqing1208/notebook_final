@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { LogIn, Mail, Lock, UserPlus, Eye, EyeOff } from 'lucide-react';
 import { authService, type AppSession } from '../services/authService';
+import { LegalLinks } from './LegalLinks';
 
 interface AuthGateProps {
   children: (session: AppSession) => React.ReactNode;
@@ -70,23 +71,35 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   if (session) return <>{children(session)}</>;
 
-  const pixelTitle = 'Your Personal AI desktop';
+  const pixelTitle = 'A life-changing smart notebook';
+  const appDownloadUrl = (import.meta.env.VITE_APP_DOWNLOAD_URL as string | undefined)?.trim() || 'https://mydesktopsolution.com/download';
+  const isApp = typeof window !== 'undefined' && Boolean((window as any).Capacitor);
 
   return (
-    <div className="h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center p-6">
-      <div className="relative overflow-hidden w-full max-w-md scale-[1.35] origin-center rounded-3xl border border-slate-800 bg-slate-950/90 backdrop-blur p-8 shadow-2xl">
-        <p className="pointer-events-none absolute left-6 right-6 top-6 z-0 text-transparent opacity-30 [font-family:'Courier_New',monospace] text-[24px] font-black leading-none tracking-[0.1em] whitespace-nowrap [text-shadow:2px_0_0_rgba(255,255,255,0.96),-2px_0_0_rgba(255,255,255,0.96),0_2px_0_rgba(255,255,255,0.96),0_-2px_0_rgba(255,255,255,0.96),2px_2px_0_rgba(255,255,255,0.96),-2px_2px_0_rgba(255,255,255,0.96),2px_-2px_0_rgba(255,255,255,0.96),-2px_-2px_0_rgba(255,255,255,0.96)]">
+    <div className="min-h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center p-4 sm:p-6 overflow-y-auto relative">
+      <div className="pointer-events-none absolute inset-x-0 top-16 sm:top-[72px] z-0 px-4 text-center">
+        <p
+          className="mx-auto max-w-6xl text-slate-500 [font-family:'Courier_New',monospace] text-[clamp(12px,2.5vw,19px)] font-black leading-tight tracking-[0.05em] whitespace-normal blur-[1.25px] [text-shadow:1px_1px_0_rgba(100,116,139,0.48),-1px_1px_0_rgba(51,65,85,0.4),1px_-1px_0_rgba(71,85,105,0.34),-1px_-1px_0_rgba(30,41,59,0.3),0_0_12px_rgba(71,85,105,0.26)]"
+          style={{ WebkitTextStroke: '2.25px rgba(100,116,139,0.54)' }}
+        >
           {pixelTitle}
         </p>
-        <div className="relative z-10 mb-6">
-          <p className="mb-3 text-transparent [font-family:'Courier_New',monospace] text-[24px] font-black leading-none tracking-[0.1em] opacity-0 whitespace-nowrap">
-            {pixelTitle}
-          </p>
-          <div className="flex items-baseline gap-2">
-            <h1 className="text-2xl font-black tracking-tight">MyDesktop</h1>
-            <span className="text-[10px] text-slate-500 font-semibold">version 1.0</span>
+      </div>
+      <div className="relative z-10 overflow-hidden w-full max-w-sm rounded-3xl border border-slate-800 bg-slate-950/90 backdrop-blur-xl p-5 sm:p-6 shadow-2xl flex flex-col">
+        <div className="pointer-events-none absolute -top-20 -right-16 h-44 w-44 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-16 -left-10 h-36 w-36 rounded-full bg-fuchsia-500/20 blur-3xl" />
+
+        <div className="relative z-10 mb-5 mt-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 bg-gradient-to-tr from-fuchsia-600 to-rose-500 rounded-xl flex items-center justify-center font-bold text-white shadow-lg text-lg">
+              M
+            </div>
+            <div className="flex items-baseline gap-2">
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight leading-none">MyDesktop</h1>
+              <span className="text-[10px] text-slate-500 font-semibold">version 1.0</span>
+            </div>
           </div>
-          <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-[0.2em]">AI Workspace</p>
+          <p className="text-[10px] text-slate-500 mt-2 uppercase tracking-[0.2em]">AI Workspace</p>
         </div>
 
         <form className="space-y-3.5" onSubmit={handleAuth}>
@@ -172,6 +185,20 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
         <p className="mt-6 text-[10px] font-mono text-slate-500">
           You have 80MB of free space to start your AI desktop
         </p>
+        <div className="mt-auto pt-6 border-t border-slate-800">
+          <div className="text-[9px] text-slate-400/60 font-semibold mb-2">Legal & Downloads</div>
+          {!isApp && (
+            <a
+              href={appDownloadUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[9px] text-slate-300/50 hover:text-slate-200/80 underline underline-offset-4"
+            >
+              Download App Client
+            </a>
+          )}
+          <LegalLinks className="mt-2" />
+        </div>
       </div>
     </div>
   );

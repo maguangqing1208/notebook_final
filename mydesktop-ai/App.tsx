@@ -65,6 +65,7 @@ import {
 import { Note, Notebook, Folder as FolderType, ProjectTask, ViewMode, NoteStyle, InlineBlock, MindMapData, MindMapNode } from './types';
 import { HandwritingCanvas, HandwritingCanvasRef } from './components/HandwritingCanvas';
 import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
+import { LegalLinks } from './components/LegalLinks';
 import { geminiService } from './services/geminiService';
 import { tesseractService } from './services/tesseractService';
 
@@ -1278,6 +1279,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
   const [activeNoteId, setActiveNoteId] = useState<string | null>(seededWorkspace.activeNoteId);
   const [viewMode, setViewMode] = useState<ViewMode>(seededWorkspace.viewMode);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isPenMode, setIsPenMode] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -1629,9 +1631,14 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   }, [lang, notebooks, folders, notes, tasks, activeNoteId, viewMode, onWorkspaceChange]);
 
   useEffect(() => {
-    if (window.innerWidth < 768) {
-      setSidebarOpen(false);
-    }
+    const syncViewport = () => {
+      const mobile = window.innerWidth < 768;
+      setIsMobile(mobile);
+      setSidebarOpen(!mobile);
+    };
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    return () => window.removeEventListener('resize', syncViewport);
   }, []);
 
   useEffect(() => {
@@ -4093,7 +4100,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   };
 
   return (
-    <div className="flex h-screen bg-[#020617] text-slate-200 overflow-hidden font-sans">
+    <div className="flex h-[100dvh] bg-[#020617] text-slate-200 overflow-hidden font-sans">
       <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} accept="*" />
       <input type="file" ref={imageInputRef} className="hidden" onChange={handleImageUpload} accept="image/*" />
       <input type="file" ref={audioInputRef} className="hidden" onChange={handleAudioUpload} accept="audio/*" />
@@ -4391,11 +4398,19 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
       )}
 
       <div className="no-print">
+        {isMobile && sidebarOpen && (
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-[140] bg-slate-950/60 backdrop-blur-[1px]"
+          />
+        )}
         {/* Fixed z-index and removed backdrop for solid mobile sidebar behavior */}
-        {!sidebarOpen && <button onClick={() => setSidebarOpen(true)} className="absolute top-4 left-4 z-[60] p-2 bg-slate-800 rounded-md shadow-lg border border-slate-700 hover:bg-slate-700 transition-all"><Menu size={20} /></button>}
+        {!sidebarOpen && <button onClick={() => setSidebarOpen(true)} className="fixed top-4 left-4 z-[170] p-2 bg-slate-800 rounded-md shadow-lg border border-slate-700 hover:bg-slate-700 transition-all"><Menu size={20} /></button>}
         
         {/* Adaptive Sidebar: Fixed Full width on mobile when open, Relative on Desktop */}
-        <aside className={`${sidebarOpen ? 'w-full md:w-80 translate-x-0' : 'w-0 -translate-x-full md:w-0 md:translate-x-0'} fixed md:relative z-[150] h-full transition-all duration-300 border-r border-slate-900 bg-slate-950 flex flex-col overflow-hidden`}>
+        <aside className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} fixed md:relative md:translate-x-0 z-[150] h-full w-[86vw] max-w-[340px] md:w-80 transition-transform duration-300 border-r border-slate-900 bg-slate-950 flex flex-col overflow-hidden`}>
           <div className="p-4 flex items-center justify-between border-b border-slate-900">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-gradient-to-tr from-fuchsia-600 to-rose-500 rounded-xl flex items-center justify-center font-bold text-white shadow-lg text-xl">M</div>
@@ -4417,7 +4432,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                 sharedTreeProps.createNote(folders[0]?.id || 'f1', 'text');
               }}
               onDoubleClick={() => { sharedTreeProps.createNote(folders[0]?.id || 'f1', 'text'); if(window.innerWidth < 768) setSidebarOpen(false); }}
-              title="鍙屽嚮鏂板缓鏂囨湰绗旇"
+              title="Double click to create text note"
               className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all ${isTextNoteActive ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/20' : 'text-slate-500 hover:bg-slate-800/50'}`}
             >
               <FileText size={18} />
@@ -4559,7 +4574,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                         type="text"
                         value={searchKeyword}
                         onChange={(e) => setSearchKeyword(e.target.value)}
-                        placeholder="鍏抽敭瀛?鏂囨湰鎼滅储"
+                        placeholder={t.searchTypeKeyword}
                         className="bg-transparent w-full text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none"
                         autoFocus
                       />
@@ -4771,17 +4786,23 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                                 style={{ minHeight: '100px' }}
                             />
                             
-                            <div className="h-10 border-t border-slate-800 bg-slate-900/50 flex items-center justify-center gap-4 relative z-[110] px-2 overflow-x-auto no-scrollbar whitespace-nowrap">
+                            <div
+                              className={`border-t border-slate-800 bg-slate-900/50 flex items-center relative z-[110] px-3 ${
+                                isMobile
+                                  ? 'min-h-[92px] py-2 flex-wrap justify-start gap-x-3 gap-y-2'
+                                  : 'h-11 justify-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap'
+                              }`}
+                            >
                                 <button onClick={() => fileInputRef.current?.click()} className="flex-shrink-0 flex items-center gap-2 text-xs text-slate-400 hover:text-white transition-colors">
-                                    <Paperclip size={14} /> <span className="hidden md:inline">{t.importFile}</span>
+                                    <Paperclip size={14} /> <span>{t.importFile}</span>
                                 </button>
-                                <div className="w-px h-4 bg-slate-700"></div>
+                                {!isMobile && <div className="w-px h-4 bg-slate-700"></div>}
                                 <button onClick={() => imageInputRef.current?.click()} className="flex-shrink-0 flex items-center gap-2 text-xs text-slate-400 hover:text-white transition-colors">
-                                    <ImageIcon size={14} /> <span className="hidden md:inline">{t.importImage}</span>
+                                    <ImageIcon size={14} /> <span>{t.importImage}</span>
                                 </button>
-                                <div className="w-px h-4 bg-slate-700"></div>
+                                {!isMobile && <div className="w-px h-4 bg-slate-700"></div>}
                                 <button onClick={() => audioInputRef.current?.click()} className="flex-shrink-0 flex items-center gap-2 text-xs text-slate-400 hover:text-white transition-colors">
-                                    <Upload size={14} /> <span className="hidden md:inline">{t.importAudio}</span>
+                                    <Upload size={14} /> <span>{t.importAudio}</span>
                                 </button>
                                 <button
                                   onClick={() => { void toggleRecordingMemo(); }}
@@ -4795,19 +4816,19 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                                   } disabled:opacity-50 disabled:cursor-not-allowed`}
                                 >
                                   <Mic size={14} />
-                                  <span className="hidden md:inline">
+                                  <span>
                                     {isRecordingMemo ? t.recordingStop : isRecordingMemoProcessing ? t.recordingTranscribing : t.recordMemo}
                                   </span>
                                 </button>
-                                <div className="w-px h-4 bg-slate-700"></div>
+                                {!isMobile && <div className="w-px h-4 bg-slate-700"></div>}
                                 <button onClick={() => { void openCameraModal(); }} className="flex-shrink-0 flex items-center gap-2 text-xs text-slate-400 hover:text-white transition-colors">
-                                    <Camera size={14} /> <span className="hidden md:inline">{t.takePhoto}</span>
+                                    <Camera size={14} /> <span>{t.takePhoto}</span>
                                 </button>
-                                <div className="w-px h-4 bg-slate-700"></div>
+                                {!isMobile && <div className="w-px h-4 bg-slate-700"></div>}
                                 <button onClick={togglePenMode} className={`flex-shrink-0 flex items-center gap-2 text-xs transition-colors ${isPenMode ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-white'}`}>
                                     <PenTool size={14} /> {t.handwritingMode}: {isPenMode ? t.on : t.off}
                                 </button>
-                                <div className="w-px h-4 bg-slate-700"></div>
+                                {!isMobile && <div className="w-px h-4 bg-slate-700"></div>}
                                 <button
                                   onClick={() => {
                                     insertMindMapBlock();
@@ -4816,7 +4837,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                                 >
                                   <Share2 size={14} /> {t.mindmap}
                                 </button>
-                                <div className="w-px h-4 bg-slate-700"></div>
+                                {!isMobile && <div className="w-px h-4 bg-slate-700"></div>}
                                 <button
                                   onClick={handleMDClick}
                                   className={`flex-shrink-0 flex items-center gap-2 text-xs font-bold transition-colors ${isSplitView && previewType === 'markdown' ? 'text-indigo-300' : 'text-indigo-400 hover:text-indigo-300'}`}
@@ -4985,6 +5006,13 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                   >
                     <div className={`text-base font-black ${aiWorkspaceUnlocked ? 'text-violet-100' : 'text-slate-600'}`}>{t.aiWorkspaceCollab}</div>
                   </button>
+                </div>
+                <div className="rounded-2xl border border-slate-800 bg-slate-900/35 p-4">
+                  <div className="text-sm font-black text-slate-100 mb-2">Legal & Compliance</div>
+                  <div className="text-xs text-slate-400 mb-3">
+                    Review Privacy Policy, Terms of Service, Legal Notice, and manage Cookie preferences.
+                  </div>
+                  <LegalLinks />
                 </div>
               </div>
             </div>
