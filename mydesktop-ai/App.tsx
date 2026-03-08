@@ -65,7 +65,6 @@ import {
 import { Note, Notebook, Folder as FolderType, ProjectTask, ViewMode, NoteStyle, InlineBlock, MindMapData, MindMapNode } from './types';
 import { HandwritingCanvas, HandwritingCanvasRef } from './components/HandwritingCanvas';
 import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
-import { LegalLinks } from './components/LegalLinks';
 import { geminiService } from './services/geminiService';
 import { tesseractService } from './services/tesseractService';
 
@@ -5006,13 +5005,6 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                   >
                     <div className={`text-base font-black ${aiWorkspaceUnlocked ? 'text-violet-100' : 'text-slate-600'}`}>{t.aiWorkspaceCollab}</div>
                   </button>
-                </div>
-                <div className="rounded-2xl border border-slate-800 bg-slate-900/35 p-4">
-                  <div className="text-sm font-black text-slate-100 mb-2">Legal & Compliance</div>
-                  <div className="text-xs text-slate-400 mb-3">
-                    Review Privacy Policy, Terms of Service, Legal Notice, and manage Cookie preferences.
-                  </div>
-                  <LegalLinks />
                 </div>
               </div>
             </div>
