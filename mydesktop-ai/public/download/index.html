@@ -103,6 +103,8 @@
       (function () {
         var btn = document.getElementById("android-download");
         var countEl = document.getElementById("android-download-count");
+        var apkUrl = "/downloads/Mydesktop.apk";
+        var apkName = "Mydesktop.apk";
         if (!btn) return;
 
         function setCount(value) {
@@ -124,6 +126,7 @@
           });
 
         btn.addEventListener("click", function () {
+          btn.disabled = true;
           fetch("/api/downloads/app", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -140,7 +143,33 @@
             return null;
             })
             .finally(function () {
-              window.location.href = "/downloads/Mydesktop.apk";
+              fetch(apkUrl, { cache: "no-store" })
+                .then(function (res) {
+                  var contentType = (res.headers.get("content-type") || "").toLowerCase();
+                  if (!res.ok || contentType.indexOf("text/html") >= 0) {
+                    throw new Error("apk not found");
+                  }
+                  return res.blob();
+                })
+                .then(function (blob) {
+                  var objectUrl = URL.createObjectURL(blob);
+                  var a = document.createElement("a");
+                  a.href = objectUrl;
+                  a.download = apkName;
+                  a.rel = "noopener";
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  setTimeout(function () {
+                    URL.revokeObjectURL(objectUrl);
+                  }, 1000);
+                })
+                .catch(function () {
+                  window.open(apkUrl, "_blank", "noopener");
+                })
+                .finally(function () {
+                  btn.disabled = false;
+                });
             });
         });
       })();
