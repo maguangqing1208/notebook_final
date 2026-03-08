@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MyDesktop Solution</string>
-    <string name="title_activity_main">MyDesktop Solution</string>
+    <string name="app_name">MyDesktop</string>
+    <string name="title_activity_main">MyDesktop</string>
     <string name="package_name">com.mydesktopsolution.app</string>
     <string name="custom_url_scheme">com.mydesktopsolution.app</string>
 </resources>

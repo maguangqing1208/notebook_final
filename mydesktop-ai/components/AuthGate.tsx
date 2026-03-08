@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LogIn, Mail, Lock, UserPlus, Eye, EyeOff } from 'lucide-react';
 import { authService, type AppSession } from '../services/authService';
 import { LegalLinks } from './LegalLinks';
+import { apiPost } from '../services/apiClient';
 
 interface AuthGateProps {
   children: (session: AppSession) => React.ReactNode;
@@ -72,7 +73,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   if (session) return <>{children(session)}</>;
 
   const pixelTitle = 'A life-changing smart notebook';
-  const appDownloadUrl = (import.meta.env.VITE_APP_DOWNLOAD_URL as string | undefined)?.trim() || 'https://mydesktopsolution.com/download';
+  const appDownloadUrl = (import.meta.env.VITE_APP_DOWNLOAD_URL as string | undefined)?.trim() || '/downloads/MyDesktop.apk';
   const isApp =
     typeof window !== 'undefined' &&
     (Boolean((window as any).Capacitor) ||
@@ -195,19 +196,33 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
         </p>
         <div className="mt-auto pt-6 border-t border-slate-800">
           <div className="text-[9px] text-slate-400/60 font-semibold mb-2">Legal & Downloads</div>
-          {!isApp && (
-            <a
-              href={appDownloadUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-[9px] text-slate-300/50 hover:text-slate-200/80 underline underline-offset-4"
-            >
-              Download App Client
-            </a>
-          )}
-          <LegalLinks className="mt-2" />
+          <LegalLinks
+            className="mt-2"
+            extraLinks={
+              !isApp ? (
+                <a
+                  href={appDownloadUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={trackDownload}
+                  className="text-slate-300/50 hover:text-slate-200/80 underline underline-offset-4"
+                >
+                  Download App
+                </a>
+              ) : null
+            }
+          />
         </div>
       </div>
     </div>
   );
 };
+  const trackDownload = () => {
+    if (isApp) return;
+    void apiPost('/api/downloads/app', {
+      channel: 'web_login',
+      ts: new Date().toISOString(),
+    }).catch(() => {
+      // Ignore tracking failures; download should still work.
+    });
+  };

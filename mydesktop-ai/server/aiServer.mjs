@@ -1,4 +1,7 @@
 import http from "node:http";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { GoogleGenAI, Type } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { API_KEYS, SERVER_CONFIG, validateRequiredKeys } from "./secrets.mjs";
@@ -25,6 +28,40 @@ const supabaseAdmin = API_KEYS.SUPABASE_SERVICE_ROLE_KEY
 const WORKSPACE_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const WORKSPACE_CLEANUP_START_DELAY_MS = 2 * 60 * 1000;
 const WORKSPACE_CLEANUP_BATCH_SIZE = 200;
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DOWNLOAD_STATS_PATH = path.join(__dirname, "download-stats.json");
+
+async function readDownloadStats() {
+  try {
+    const raw = await fs.readFile(DOWNLOAD_STATS_PATH, "utf8");
+    const parsed = JSON.parse(raw);
+    const appDownloads = Number(parsed?.appDownloads);
+    return {
+      appDownloads: Number.isFinite(appDownloads) ? appDownloads : 0,
+      lastDownloadAt: typeof parsed?.lastDownloadAt === "string" ? parsed.lastDownloadAt : null,
+    };
+  } catch {
+    return {
+      appDownloads: 0,
+      lastDownloadAt: null,
+    };
+  }
+}
+
+async function writeDownloadStats(stats) {
+  await fs.writeFile(DOWNLOAD_STATS_PATH, `${JSON.stringify(stats, null, 2)}\n`, "utf8");
+}
+
+async function incrementAppDownloads() {
+  const current = await readDownloadStats();
+  const next = {
+    appDownloads: current.appDownloads + 1,
+    lastDownloadAt: new Date().toISOString(),
+  };
+  await writeDownloadStats(next);
+  return next;
+}
 
 function getUserClient(token) {
   return createClient(API_KEYS.SUPABASE_URL, API_KEYS.SUPABASE_ANON_KEY, {
@@ -503,6 +540,18 @@ const server = http.createServer(async (req, res) => {
 
     if (path === "/api/auth/signout" && req.method === "POST") {
       sendJson(res, 200, { ok: true }, origin);
+      return;
+    }
+
+    if (path === "/api/downloads/app" && req.method === "GET") {
+      const stats = await readDownloadStats();
+      sendJson(res, 200, stats, origin);
+      return;
+    }
+
+    if (path === "/api/downloads/app" && req.method === "POST") {
+      const stats = await incrementAppDownloads();
+      sendJson(res, 200, { ok: true, ...stats }, origin);
       return;
     }
 

@@ -58,9 +58,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 interface LegalLinksProps {
   className?: string;
+  extraLinks?: React.ReactNode;
 }
 
-export const LegalLinks: React.FC<LegalLinksProps> = ({ className = "" }) => {
+export const LegalLinks: React.FC<LegalLinksProps> = ({ className = "", extraLinks = null }) => {
   const [openDoc, setOpenDoc] = useState<LegalDoc | null>(null);
   const [prefs, setPrefs] = useState<CookiePrefs>(() => loadPrefs());
   const title = useMemo(() => (openDoc ? DOC_TITLES[openDoc] : ""), [openDoc]);
@@ -85,6 +86,7 @@ export const LegalLinks: React.FC<LegalLinksProps> = ({ className = "" }) => {
         <button type="button" className="text-slate-300/50 hover:text-slate-200/80 underline underline-offset-4" onClick={() => setOpenDoc("cookies")}>
           Cookie Settings
         </button>
+        {extraLinks}
       </div>
 
       {openDoc && (
