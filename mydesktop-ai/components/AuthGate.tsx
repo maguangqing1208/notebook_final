@@ -75,9 +75,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const appDownloadUrl = (import.meta.env.VITE_APP_DOWNLOAD_URL as string | undefined)?.trim() || '/download/index.html';
   const isApp =
     typeof window !== 'undefined' &&
-    (Boolean((window as any).Capacitor) ||
-      Boolean((window as any).cordova) ||
-      /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
+    (Boolean((window as any).Capacitor) || Boolean((window as any).cordova));
   const titleClass = isApp
     ? "mx-auto max-w-none text-slate-500 [font-family:'Courier_New',monospace] text-[clamp(15px,4.3vw,22px)] font-black leading-none tracking-[0.005em] whitespace-nowrap blur-[1.1px] [text-shadow:1px_1px_0_rgba(100,116,139,0.44),-1px_1px_0_rgba(51,65,85,0.38),1px_-1px_0_rgba(71,85,105,0.32),-1px_-1px_0_rgba(30,41,59,0.28),0_0_10px_rgba(71,85,105,0.24)]"
     : "mx-auto max-w-6xl text-slate-500 [font-family:'Courier_New',monospace] text-[clamp(12px,2.5vw,19px)] font-black leading-tight tracking-[0.05em] whitespace-normal blur-[1.25px] [text-shadow:1px_1px_0_rgba(100,116,139,0.48),-1px_1px_0_rgba(51,65,85,0.4),1px_-1px_0_rgba(71,85,105,0.34),-1px_-1px_0_rgba(30,41,59,0.3),0_0_12px_rgba(71,85,105,0.26)]";
