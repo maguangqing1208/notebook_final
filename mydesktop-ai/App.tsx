@@ -1,9 +1,5 @@
 ﻿
 import React, { useState, useMemo, useRef, useEffect, lazy, Suspense } from 'react';
-import ReactDOM from 'react-dom';
-import 'mathlive';
-import 'mathlive/static.css';
-import { convertLatexToMarkup } from 'mathlive';
 import { 
   Plus, 
   FileText, 
@@ -71,6 +67,22 @@ import { tesseractService } from './services/tesseractService';
 const GraphView = lazy(() => import('./components/GraphView').then((m) => ({ default: m.GraphView })));
 const ProjectTimeline = lazy(() => import('./components/ProjectTimeline').then((m) => ({ default: m.ProjectTimeline })));
 const ExcelGrid = lazy(() => import('./components/ExcelGrid').then((m) => ({ default: m.ExcelGrid })));
+
+let mathliveConvert: ((latex: string) => string) | null = null;
+let mathlivePromise: Promise<(latex: string) => string> | null = null;
+
+const ensureMathlive = async (): Promise<(latex: string) => string> => {
+  if (mathliveConvert) return mathliveConvert;
+  if (!mathlivePromise) {
+    mathlivePromise = (async () => {
+      await import('mathlive/static.css');
+      const mod = await import('mathlive');
+      return mod.convertLatexToMarkup as (latex: string) => string;
+    })();
+  }
+  mathliveConvert = await mathlivePromise;
+  return mathliveConvert;
+};
 
 // --- Translation Data ---
 const BASE_TRANSLATION = {
@@ -2707,6 +2719,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     if ((current || '') !== formulaDraft) {
       field.value = formulaDraft;
     }
+    void ensureMathlive();
   }, [formulaModalOpen, formulaDraft]);
 
   useEffect(() => {
@@ -2716,7 +2729,9 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const renderFormulaMarkup = (latex: string): string => {
     const source = (latex || '').trim() || 'E = mc^2';
     try {
-      return convertLatexToMarkup(source);
+      if (mathliveConvert) return mathliveConvert(source);
+      void ensureMathlive();
+      return `<span class="text-slate-100">${escapeHtml(source)}</span>`;
     } catch (error) {
       console.error('Formula render failed, fallback to plain text.', error);
       return `<span class="text-slate-100">${escapeHtml(source)}</span>`;

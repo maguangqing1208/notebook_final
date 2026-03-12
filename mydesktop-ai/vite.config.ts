@@ -14,5 +14,19 @@ export default defineConfig({
     alias: {
       '@': path.resolve('.'),
     }
-  }
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-ui': ['lucide-react'],
+          'vendor-ai': ['@google/genai'],
+          'vendor-d3': ['d3'],
+          'vendor-ocr': ['tesseract.js'],
+          'vendor-math': ['mathlive'],
+        },
+      },
+    },
+  },
 });
