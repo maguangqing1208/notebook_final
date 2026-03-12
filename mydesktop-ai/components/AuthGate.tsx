@@ -77,13 +77,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     typeof window !== 'undefined' &&
     (Boolean((window as any).Capacitor) || Boolean((window as any).cordova));
   const titleClass = isApp
-    ? "mx-auto max-w-none text-slate-500 [font-family:'Courier_New',monospace] text-[clamp(15px,4.3vw,22px)] font-black leading-none tracking-[0.005em] whitespace-nowrap blur-[1.1px] [text-shadow:1px_1px_0_rgba(100,116,139,0.44),-1px_1px_0_rgba(51,65,85,0.38),1px_-1px_0_rgba(71,85,105,0.32),-1px_-1px_0_rgba(30,41,59,0.28),0_0_10px_rgba(71,85,105,0.24)]"
-    : "mx-auto max-w-6xl text-slate-500 [font-family:'Courier_New',monospace] text-[clamp(12px,2.5vw,19px)] font-black leading-tight tracking-[0.05em] whitespace-normal blur-[1.25px] [text-shadow:1px_1px_0_rgba(100,116,139,0.48),-1px_1px_0_rgba(51,65,85,0.4),1px_-1px_0_rgba(71,85,105,0.34),-1px_-1px_0_rgba(30,41,59,0.3),0_0_12px_rgba(71,85,105,0.26)]";
+    ? "mx-auto max-w-none text-slate-500 [font-family:'Courier_New',monospace] text-[clamp(18px,4.8vw,26px)] font-black leading-none tracking-[0.005em] whitespace-nowrap blur-[1.1px] [text-shadow:1px_1px_0_rgba(100,116,139,0.44),-1px_1px_0_rgba(51,65,85,0.38),1px_-1px_0_rgba(71,85,105,0.32),-1px_-1px_0_rgba(30,41,59,0.28),0_0_10px_rgba(71,85,105,0.24)]"
+    : "mx-auto max-w-6xl text-slate-500 [font-family:'Courier_New',monospace] text-[clamp(14px,3vw,22px)] font-black leading-tight tracking-[0.05em] whitespace-nowrap blur-[1.25px] [text-shadow:1px_1px_0_rgba(100,116,139,0.48),-1px_1px_0_rgba(51,65,85,0.4),1px_-1px_0_rgba(71,85,105,0.34),-1px_-1px_0_rgba(30,41,59,0.3),0_0_12px_rgba(71,85,105,0.26)]";
   const titleStroke = isApp ? '1.9px rgba(100,116,139,0.5)' : '2.25px rgba(100,116,139,0.54)';
 
   return (
     <div className="min-h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center p-4 sm:p-6 overflow-y-auto relative">
-      <div className="pointer-events-none absolute inset-x-0 top-16 sm:top-[72px] z-0 px-3 text-center">
+      <div className="pointer-events-none absolute inset-x-0 top-24 sm:top-[96px] z-0 px-3 text-center">
         <p
           className={titleClass}
           style={{ WebkitTextStroke: titleStroke }}
