@@ -16,7 +16,6 @@ public class MainActivity extends BridgeActivity {
 
     WebSettings settings = webView.getSettings();
     settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
-    settings.setAppCacheEnabled(false);
     webView.clearCache(true);
   }
 }
