@@ -110,6 +110,7 @@
         var countEl = document.getElementById("android-download-count");
         var apkUrl = "/downloads/Mydesktop.apk";
         var apkName = "Mydesktop.apk";
+        var localCountKey = "app_download_count_v1";
         if (!btn) return;
 
         function setCount(value) {
@@ -117,21 +118,44 @@
           countEl.textContent = "(Downloads: " + value + ")";
         }
 
+        function readLocalCount() {
+          try {
+            var raw = localStorage.getItem(localCountKey);
+            var n = raw ? Number(raw) : 0;
+            return Number.isFinite(n) ? n : 0;
+          } catch {
+            return 0;
+          }
+        }
+
+        function writeLocalCount(value) {
+          try {
+            localStorage.setItem(localCountKey, String(value));
+          } catch {
+            // Ignore storage errors.
+          }
+        }
+
+        var fallbackCount = readLocalCount();
+
         fetch("/api/downloads/app")
           .then(function (res) {
             if (!res.ok) throw new Error("bad status");
             return res.json();
           })
           .then(function (data) {
-            var count = data && typeof data.downloads === "number" ? data.downloads : "--";
+            var count = data && typeof data.downloads === "number" ? data.downloads : fallbackCount;
             setCount(count);
           })
           .catch(function () {
-            setCount("--");
+            setCount(fallbackCount);
           });
 
         btn.addEventListener("click", function () {
           btn.disabled = true;
+          var optimistic = readLocalCount() + 1;
+          writeLocalCount(optimistic);
+          setCount(optimistic);
           fetch("/api/downloads/app", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -142,7 +166,10 @@
               return res.json();
             })
             .then(function (data) {
-              if (data && typeof data.downloads === "number") setCount(data.downloads);
+              if (data && typeof data.downloads === "number") {
+                writeLocalCount(data.downloads);
+                setCount(data.downloads);
+              }
             })
             .catch(function () {
             return null;
