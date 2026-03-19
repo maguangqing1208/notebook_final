@@ -83,7 +83,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   return (
     <div className="min-h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center p-4 sm:p-6 overflow-y-auto relative">
-      <div className="pointer-events-none absolute inset-x-0 top-24 sm:top-[96px] z-0 px-3 text-center">
+      <div className="pointer-events-none absolute inset-x-0 top-14 sm:top-[64px] z-0 px-3 text-center">
         <p
           className={titleClass}
           style={{ WebkitTextStroke: titleStroke }}
@@ -205,6 +205,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
               ) : null
             }
           />
+          <p className="mt-3 text-[8px] leading-relaxed text-slate-400/45">
+            Our product is still in its early stages, and some features are still being refined. We value your feedback and
+            suggestions. Please feel free to reach out to us at ma.guangqing1208@gmail.com.
+          </p>
         </div>
       </div>
     </div>
