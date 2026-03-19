@@ -560,11 +560,11 @@ const server = http.createServer(async (req, res) => {
       const db = supabaseAdmin ?? getUserClient(accessToken);
       const { data, error } = await db
         .from("workspaces")
-        .select("data")
+        .select("data,updated_at")
         .eq("user_id", user.id)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      sendJson(res, 200, { workspace: data?.data ?? null }, origin);
+      sendJson(res, 200, { workspace: data?.data ?? null, updatedAt: data?.updated_at ?? null }, origin);
       return;
     }
 
@@ -574,31 +574,50 @@ const server = http.createServer(async (req, res) => {
       if (!body?.workspace || typeof body.workspace !== "object") {
         throw new Error("Invalid workspace");
       }
+      const baseUpdatedAt =
+        typeof body.baseUpdatedAt === "string" && body.baseUpdatedAt.trim()
+          ? body.baseUpdatedAt.trim()
+          : null;
 
       const db = supabaseAdmin ?? getUserClient(accessToken);
       const sanitizedWorkspace = sanitizeWorkspace(body.workspace);
       const { data: existingData, error: existingError } = await db
         .from("workspaces")
-        .select("data")
+        .select("data,updated_at")
         .eq("user_id", user.id)
         .maybeSingle();
       if (existingError) throw new Error(existingError.message);
+      const existingUpdatedAt = existingData?.updated_at ?? null;
+      if (existingData && baseUpdatedAt && existingUpdatedAt && baseUpdatedAt !== existingUpdatedAt) {
+        sendJson(
+          res,
+          409,
+          {
+            error: "Workspace conflict",
+            workspace: existingData.data ?? null,
+            updatedAt: existingUpdatedAt,
+          },
+          origin
+        );
+        return;
+      }
       const incomingJson = JSON.stringify(sanitizedWorkspace);
       const existingJson = existingData?.data ? JSON.stringify(existingData.data) : "";
       if (incomingJson === existingJson) {
-        sendJson(res, 200, { ok: true, skipped: true }, origin);
+        sendJson(res, 200, { ok: true, skipped: true, updatedAt: existingUpdatedAt }, origin);
         return;
       }
+      const now = new Date().toISOString();
       const { error } = await db.from("workspaces").upsert(
         {
           user_id: user.id,
           data: sanitizedWorkspace,
-          updated_at: new Date().toISOString(),
+          updated_at: now,
         },
         { onConflict: "user_id" }
       );
       if (error) throw new Error(error.message);
-      sendJson(res, 200, { ok: true }, origin);
+      sendJson(res, 200, { ok: true, updatedAt: now }, origin);
       return;
     }
 

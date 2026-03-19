@@ -1,10 +1,28 @@
 import type { WorkspaceState } from '../App';
-import { apiGet, apiPost } from './apiClient';
+import { ApiHttpError, apiGet, apiPost } from './apiClient';
 
 const CACHE_PREFIX = 'workspace_cache_v1';
 const DIRTY_PREFIX = 'workspace_dirty_v1';
+const META_PREFIX = 'workspace_meta_v1';
 const LOCAL_WRITE_DEBOUNCE_MS = 350;
 const pendingLocalWrites = new Map<string, number>();
+
+type WorkspaceMeta = {
+  updatedAt?: string | null;
+};
+
+type WorkspaceGetResult = {
+  workspace: WorkspaceState | null;
+  source: 'remote' | 'cache' | 'empty';
+  remoteAvailable: boolean;
+  updatedAt: string | null;
+};
+
+type WorkspaceSaveResult = {
+  ok: boolean;
+  conflict?: boolean;
+  remoteWorkspace?: WorkspaceState | null;
+};
 
 function cacheKey(userId: string): string {
   return `${CACHE_PREFIX}:${userId}`;
@@ -12,6 +30,10 @@ function cacheKey(userId: string): string {
 
 function dirtyKey(userId: string): string {
   return `${DIRTY_PREFIX}:${userId}`;
+}
+
+function metaKey(userId: string): string {
+  return `${META_PREFIX}:${userId}`;
 }
 
 function readLocalWorkspace(userId: string): WorkspaceState | null {
@@ -42,6 +64,24 @@ function scheduleLocalWorkspaceWrite(userId: string, workspace: WorkspaceState):
   pendingLocalWrites.set(key, timer);
 }
 
+function readMeta(userId: string): WorkspaceMeta {
+  try {
+    const raw = window.localStorage.getItem(metaKey(userId));
+    if (!raw) return {};
+    return JSON.parse(raw) as WorkspaceMeta;
+  } catch {
+    return {};
+  }
+}
+
+function writeMeta(userId: string, meta: WorkspaceMeta): void {
+  try {
+    window.localStorage.setItem(metaKey(userId), JSON.stringify(meta));
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 function setDirty(userId: string, dirty: boolean): void {
   try {
     if (dirty) window.localStorage.setItem(dirtyKey(userId), '1');
@@ -64,34 +104,64 @@ export const workspaceService = {
     return readLocalWorkspace(userId);
   },
 
-  async getWorkspace(userId: string): Promise<WorkspaceState | null> {
+  cacheWorkspace(userId: string, workspace: WorkspaceState): void {
+    scheduleLocalWorkspaceWrite(userId, workspace);
+    setDirty(userId, true);
+  },
+
+  async getWorkspace(userId: string): Promise<WorkspaceGetResult> {
     try {
-      const data = await apiGet<{ workspace: WorkspaceState | null }>('/api/workspace', true);
+      const data = await apiGet<{ workspace: WorkspaceState | null; updatedAt?: string | null }>('/api/workspace', true);
       const remote = data.workspace ?? null;
-      if (remote) writeLocalWorkspace(userId, remote);
-      return remote ?? readLocalWorkspace(userId);
+      if (remote) {
+        writeLocalWorkspace(userId, remote);
+        writeMeta(userId, { updatedAt: data.updatedAt ?? null });
+        setDirty(userId, false);
+        return { workspace: remote, source: 'remote', remoteAvailable: true, updatedAt: data.updatedAt ?? null };
+      }
+      const local = readLocalWorkspace(userId);
+      if (local) return { workspace: local, source: 'cache', remoteAvailable: true, updatedAt: data.updatedAt ?? null };
+      writeMeta(userId, { updatedAt: data.updatedAt ?? null });
+      return { workspace: null, source: 'empty', remoteAvailable: true, updatedAt: data.updatedAt ?? null };
     } catch (error) {
       console.error('Failed to load workspace:', error);
-      return readLocalWorkspace(userId);
+      const local = readLocalWorkspace(userId);
+      if (local) return { workspace: local, source: 'cache', remoteAvailable: false, updatedAt: null };
+      return { workspace: null, source: 'empty', remoteAvailable: false, updatedAt: null };
     }
   },
 
-  async saveWorkspace(userId: string, workspace: WorkspaceState): Promise<boolean> {
+  async saveWorkspace(userId: string, workspace: WorkspaceState): Promise<WorkspaceSaveResult> {
     scheduleLocalWorkspaceWrite(userId, workspace);
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setDirty(userId, true);
-      return true;
+      return { ok: true };
     }
 
     try {
-      await apiPost('/api/workspace', { workspace }, true);
+      const meta = readMeta(userId);
+      const data = await apiPost<{ ok: boolean; updatedAt?: string | null }>(
+        '/api/workspace',
+        { workspace, baseUpdatedAt: meta.updatedAt ?? null },
+        true
+      );
+      writeMeta(userId, { updatedAt: data.updatedAt ?? null });
       setDirty(userId, false);
-      return true;
+      return { ok: true };
     } catch (error) {
+      if (error instanceof ApiHttpError && error.status === 409) {
+        const payload = error.payload as { workspace?: WorkspaceState | null; updatedAt?: string | null } | null;
+        if (payload?.workspace) {
+          writeLocalWorkspace(userId, payload.workspace);
+          writeMeta(userId, { updatedAt: payload.updatedAt ?? null });
+          setDirty(userId, false);
+          return { ok: false, conflict: true, remoteWorkspace: payload.workspace };
+        }
+      }
       console.error('Failed to save workspace:', error);
       setDirty(userId, true);
-      return true;
+      return { ok: true };
     }
   },
 
@@ -106,10 +176,25 @@ export const workspaceService = {
     }
 
     try {
-      await apiPost('/api/workspace', { workspace: local }, true);
+      const meta = readMeta(userId);
+      const data = await apiPost<{ ok: boolean; updatedAt?: string | null }>(
+        '/api/workspace',
+        { workspace: local, baseUpdatedAt: meta.updatedAt ?? null },
+        true
+      );
+      writeMeta(userId, { updatedAt: data.updatedAt ?? null });
       setDirty(userId, false);
       return true;
     } catch (error) {
+      if (error instanceof ApiHttpError && error.status === 409) {
+        const payload = error.payload as { workspace?: WorkspaceState | null; updatedAt?: string | null } | null;
+        if (payload?.workspace) {
+          writeLocalWorkspace(userId, payload.workspace);
+          writeMeta(userId, { updatedAt: payload.updatedAt ?? null });
+          setDirty(userId, false);
+          return true;
+        }
+      }
       console.error('Failed to sync pending workspace:', error);
       return false;
     }

@@ -13,20 +13,34 @@ const apiBase = resolveApiBase();
 const AUTH_TOKEN_KEY = "auth_access_token";
 const REFRESH_TOKEN_KEY = "auth_refresh_token";
 
+export class ApiHttpError extends Error {
+  status: number;
+  payload: unknown;
+
+  constructor(message: string, status: number, payload: unknown) {
+    super(message);
+    this.name = "ApiHttpError";
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
 async function parseJsonOrThrow<T>(response: Response, path: string): Promise<T> {
   const raw = await response.text();
   const contentType = (response.headers.get("content-type") || "").toLowerCase();
 
   if (!response.ok) {
     let message = raw || `Request failed with ${response.status}`;
+    let parsedPayload: unknown = null;
     try {
       const parsed = JSON.parse(raw) as { error?: unknown; message?: unknown };
+      parsedPayload = parsed;
       if (typeof parsed.error === "string" && parsed.error.trim()) message = parsed.error.trim();
       else if (typeof parsed.message === "string" && parsed.message.trim()) message = parsed.message.trim();
     } catch {
       // Keep raw fallback.
     }
-    throw new Error(message);
+    throw new ApiHttpError(message, response.status, parsedPayload);
   }
 
   if (!contentType.includes("application/json")) {

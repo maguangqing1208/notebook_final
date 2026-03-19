@@ -17,10 +17,12 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
   const latestWorkspaceRef = React.useRef<WorkspaceState | null>(null);
   const pendingVersionRef = React.useRef(0);
   const savedVersionRef = React.useRef(0);
+  const persistenceReadyRef = React.useRef(false);
 
   React.useEffect(() => {
     let mounted = true;
     const userId = session.user.id;
+    persistenceReadyRef.current = false;
 
     const loadWorkspace = async () => {
       const cached = workspaceService.getCachedWorkspace(userId);
@@ -34,12 +36,13 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
         setLoading(false);
       }
 
-      const saved = await workspaceService.getWorkspace(userId);
+      const result = await workspaceService.getWorkspace(userId);
       if (!mounted) return;
-      if (saved) {
-        latestWorkspaceRef.current = saved;
-        setWorkspace(saved);
+      if (result.workspace) {
+        latestWorkspaceRef.current = result.workspace;
+        setWorkspace(result.workspace);
       }
+      persistenceReadyRef.current = true;
       void workspaceService.syncPendingWorkspace(userId);
     };
 
@@ -61,13 +64,25 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
     (next: WorkspaceState) => {
       pendingVersionRef.current += 1;
       latestWorkspaceRef.current = next;
+      if (!persistenceReadyRef.current) {
+        // During bootstrap, only cache locally to avoid writing defaults over remote state.
+        workspaceService.cacheWorkspace(session.user.id, next);
+        return;
+      }
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = window.setTimeout(() => {
         const pending = latestWorkspaceRef.current ?? next;
         const versionToSave = pendingVersionRef.current;
         if (versionToSave <= savedVersionRef.current) return;
-        void workspaceService.saveWorkspace(session.user.id, pending).then((ok) => {
-          if (ok) savedVersionRef.current = versionToSave;
+        void workspaceService.saveWorkspace(session.user.id, pending).then((result) => {
+          if (result.ok) {
+            savedVersionRef.current = versionToSave;
+            return;
+          }
+          if (result.conflict && result.remoteWorkspace) {
+            latestWorkspaceRef.current = result.remoteWorkspace;
+            setWorkspace(result.remoteWorkspace);
+          }
         });
       }, SAVE_DEBOUNCE_MS);
     },
