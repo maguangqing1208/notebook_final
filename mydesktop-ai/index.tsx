@@ -18,6 +18,7 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
   const pendingVersionRef = React.useRef(0);
   const savedVersionRef = React.useRef(0);
   const persistenceReadyRef = React.useRef(false);
+  const reconnectProbeRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     let mounted = true;
@@ -42,20 +43,54 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
         latestWorkspaceRef.current = result.workspace;
         setWorkspace(result.workspace);
       }
-      persistenceReadyRef.current = true;
-      void workspaceService.syncPendingWorkspace(userId);
+      persistenceReadyRef.current = result.remoteAvailable;
+      if (result.remoteAvailable) {
+        void workspaceService.syncPendingWorkspace(userId);
+      } else if (!reconnectProbeRef.current) {
+        reconnectProbeRef.current = window.setInterval(() => {
+          void workspaceService.getWorkspace(userId).then((retryResult) => {
+            if (!mounted || !retryResult.remoteAvailable) return;
+            if (retryResult.workspace) {
+              latestWorkspaceRef.current = retryResult.workspace;
+              setWorkspace(retryResult.workspace);
+            }
+            persistenceReadyRef.current = true;
+            void workspaceService.syncPendingWorkspace(userId);
+            if (reconnectProbeRef.current) {
+              window.clearInterval(reconnectProbeRef.current);
+              reconnectProbeRef.current = null;
+            }
+          });
+        }, 8000) as unknown as number;
+      }
     };
 
     loadWorkspace();
 
     const onBackOnline = () => {
-      void workspaceService.syncPendingWorkspace(userId);
+      if (persistenceReadyRef.current) {
+        void workspaceService.syncPendingWorkspace(userId);
+        return;
+      }
+      void workspaceService.getWorkspace(userId).then((retryResult) => {
+        if (!mounted || !retryResult.remoteAvailable) return;
+        if (retryResult.workspace) {
+          latestWorkspaceRef.current = retryResult.workspace;
+          setWorkspace(retryResult.workspace);
+        }
+        persistenceReadyRef.current = true;
+        void workspaceService.syncPendingWorkspace(userId);
+      });
     };
     window.addEventListener('online', onBackOnline);
 
     return () => {
       mounted = false;
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      if (reconnectProbeRef.current) {
+        window.clearInterval(reconnectProbeRef.current);
+        reconnectProbeRef.current = null;
+      }
       window.removeEventListener('online', onBackOnline);
     };
   }, [session.user.id]);
@@ -65,8 +100,8 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
       pendingVersionRef.current += 1;
       latestWorkspaceRef.current = next;
       if (!persistenceReadyRef.current) {
-        // During bootstrap, only cache locally to avoid writing defaults over remote state.
-        workspaceService.cacheWorkspace(session.user.id, next);
+        // During bootstrap or remote outage, cache locally but do not mark dirty for remote sync.
+        workspaceService.cacheWorkspace(session.user.id, next, false);
         return;
       }
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);

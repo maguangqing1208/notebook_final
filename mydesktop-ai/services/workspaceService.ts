@@ -104,9 +104,9 @@ export const workspaceService = {
     return readLocalWorkspace(userId);
   },
 
-  cacheWorkspace(userId: string, workspace: WorkspaceState): void {
+  cacheWorkspace(userId: string, workspace: WorkspaceState, markDirty = false): void {
     scheduleLocalWorkspaceWrite(userId, workspace);
-    setDirty(userId, true);
+    if (markDirty) setDirty(userId, true);
   },
 
   async getWorkspace(userId: string): Promise<WorkspaceGetResult> {
