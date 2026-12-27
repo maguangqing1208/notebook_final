@@ -1,6 +1,7 @@
 ﻿import React, { useRef, useState, useEffect, useImperativeHandle, forwardRef } from 'react';
 import { Eraser, Pencil, Trash2, Wand2, Minus, Plus, Undo, Redo, Highlighter, X, Shapes } from 'lucide-react';
 import { recognizeImage } from '../services/imageRecognition';
+import { localDataUrl } from '../services/localImport';
 
 export interface HandwritingCanvasRef {
   getImage: () => string;
@@ -1154,6 +1155,7 @@ export const HandwritingCanvas = forwardRef<HandwritingCanvasRef, HandwritingCan
                   />
                 ))}
               </div>
+              {onOCR && <label className="p-2 rounded-xl bg-slate-800 text-cyan-300 text-xs cursor-pointer" title="从本地图片识别文字">{uiLang.startsWith('zh')?'上传图片':'Upload image'}<input type="file" className="hidden" disabled={loading} accept="image/png,image/jpeg,image/webp" onChange={async e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(!file||!confirm(uiLang.startsWith('zh')?'允许本地 OCR 在必要时发送此图片到配置的 AI 服务？':'Allow OCR to send this image to the configured AI if needed?'))return;setLoading(true);try{const src=await localDataUrl(file);const result=await recognizeImage(src,uiLang);onOCR(result.text);}catch(err){alert(err instanceof Error?err.message:String(err));}finally{setLoading(false);}}}/></label>}
               {onOCR && (
                 <button
                   onClick={async () => {

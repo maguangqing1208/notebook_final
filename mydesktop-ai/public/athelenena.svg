@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="athelenena star A">
+<defs>
+<linearGradient id="shell" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#eefbff"/><stop offset=".36" stop-color="#c3c8ff"/><stop offset=".72" stop-color="#8a91ff"/><stop offset="1" stop-color="#6a60db"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#a5b4fc" stop-opacity=".65"/></linearGradient>
+<radialGradient id="eye" cx=".4" cy=".3"><stop stop-color="#334978"/><stop offset="1" stop-color="#080f2a"/></radialGradient>
+</defs>
+<rect width="128" height="128" rx="30" fill="#091128"/><circle cx="86" cy="30" r="27" fill="#423a85" opacity=".4"/><circle cx="26" cy="22" r="2" fill="#c5d5ff"/><circle cx="101" cy="85" r="2" fill="#d4cbff"/><path d="M18 88h8m-4-4v8" stroke="#afbaff" stroke-width="1" opacity=".6"/><path d="M64 8 78 42 115 46 87 70 97 108 74 94 64 78 54 94 31 108 41 70 13 46 50 42Z" fill="#4b45a8" transform="translate(0 3)" opacity=".75"/>
+<path d="M64 8 78 42 115 46 87 70 97 108 75 94 64 79 53 94 31 108 41 70 13 46 50 42Z" fill="url(#shell)" stroke="url(#edge)" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M64 19 54 43 74 43Z" fill="#1b2653" opacity=".96" stroke="#e3edff" stroke-width=".8" stroke-linejoin="round"/>
+<path d="M17 47 48 44 42 63Z M80 44 111 47 86 63Z M86 75 93 101 75 91Z" fill="#fff" opacity=".19"/>
+<circle cx="51" cy="59" r="9.1" fill="url(#eye)" stroke="#ecf7ff" stroke-width="1.1"/>
+<circle cx="77" cy="59" r="9.1" fill="url(#eye)" stroke="#ecf7ff" stroke-width="1.1"/>
+<circle cx="48.3" cy="56" r="2.5" fill="#eafaff"/><circle cx="74.3" cy="56" r="2.5" fill="#eafaff"/>
+<path d="M50 77 Q64 80 78 77" fill="none" stroke="#222a57" stroke-width="4" stroke-linecap="round"/>
+<path d="M54 79 50 91M74 79 78 91" stroke="#edf7ff" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

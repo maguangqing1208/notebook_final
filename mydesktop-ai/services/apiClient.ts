@@ -1,3 +1,4 @@
+import { beginBrandActivity } from './brandActivity';
 function resolveApiBase(): string {
   const configured = (import.meta.env.VITE_AI_API_BASE_URL as string | undefined)?.trim();
   if (configured) return configured.replace(/\/+$/, "");
@@ -109,13 +110,13 @@ export async function apiPost<T>(path: string, body: Record<string, unknown>, wi
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${apiBase}${path}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-
-  return parseJsonOrThrow<T>(response, path);
+  const done = (path.startsWith("/api/ai/") || path === "/api/registry/search" && body.ask === true) ? beginBrandActivity() : () => {};
+  try {
+    const response = await fetch(`${apiBase}${path}`, {method:"POST",headers,body:JSON.stringify(body)});
+    const result=await parseJsonOrThrow<T>(response,path);
+    if(path.startsWith('/api/registry/assets')||path.startsWith('/api/registry/archives'))window.dispatchEvent(new Event('athelenena-storage-changed'));
+    return result;
+  } catch(e) { if(e instanceof ApiHttpError&&e.status===413&&/storage quota/i.test(e.message)) window.dispatchEvent(new Event('athelenena-storage-quota')); throw e; } finally { done(); }
 }
 
 export async function apiGet<T>(path: string, withAuth = false): Promise<T> {

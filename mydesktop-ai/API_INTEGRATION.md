@@ -54,7 +54,7 @@ The OCR Worker path, WASM core path and language resource path are configurable 
 | AI Workspace → Bot / Agent | /api/registry/assets and public manifest routes | versioned configuration, share/install links |
 | AI Workspace → Compressed archives | /api/registry/archives | GZIP storage and retrieval |
 
-Local OCR model fallback is invoked only by the original OCR interaction. If cloud fallback fails and local text exists, preserve the local text; AI output does not carry a calibrated confidence. PDF and summary AI extraction is review-required. AI probe remains an authenticated explicit diagnostic endpoint for administrators/testers, not a separate user-facing list. Original billing controls are unchanged; the original localStorage-only lock is **not** a server entitlement check. Resolve this limitation before production.
+Local OCR model fallback is invoked only by the original OCR interaction. If cloud fallback fails and local text exists, preserve the local text; AI output does not carry a calibrated confidence. PDF and summary AI extraction is review-required. AI probe remains an authenticated explicit diagnostic endpoint for administrators/testers, not a separate user-facing list. The AI workspace is now free; billing is storage-only and the server-side entitlement migration must be applied and tested in staging before production.
 
 ## V2 parity and testing
 
@@ -66,3 +66,9 @@ npm run build
 ```
 
 Current tests use mock provider responses; no real provider call or live database migration is performed. Exercise each original UI button in the staging environment; use the authenticated probe endpoint only for explicit provider diagnostics. Secrets are never required for the stand-alone demo.
+
+## athelenena V2: storage and platform connection status
+
+- Local text/Markdown/CSV/JSON import is parsed on device; PDF/image/audio extraction requires consent to the configured AI service. Knowledge files become reviewable note drafts. Summary files are text-only requests, not persisted automatically. Existing attachment, timeline and handwriting paths stay available.
+- Standard manifest protocol remains `mydesktop.agent/v1` for backwards compatibility. Test our own share link or public standard JSON endpoint; external platform source URLs may be registered with manually provided permitted configuration. ChatGPT, Grok, Claude, Gemini, Coze, Dify, OpenClaw native APIs/OAuth are NOT connected by this change. A link is not an authorization or proof of native installation. Implement platform-specific permitted adapters after receiving credentials, official API access and a test asset.
+- Apply `supabase/v2_agent_vault.sql` then `supabase/v2_storage_billing.sql` on staging only. Free 30,000,000 bytes; existing data preserved; server counts workspace JSON, agent versions and stored GZIP object sizes. Verify concurrent writes, storage metadata, deletion, and over-quota existing accounts in live staging. Feature access does not depend on Stripe status. Configure Stripe test-mode keys and subscription price/capacity, customer portal, service role and signed webhook. No price chosen; demo illustrates 1 GB with no transaction. Never expose keys in frontend. Confirm subscription event, quota rise/fall, duplicate events and no payment URL tampering before production.

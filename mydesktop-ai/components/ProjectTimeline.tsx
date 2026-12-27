@@ -3,6 +3,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, ArrowLeft, Trash2, Check, X, CheckCircle2, Circle, ListTodo, Save } from 'lucide-react';
 import { Note, ProjectTask } from '../types';
 import { geminiService } from '../services/geminiService';
+import { readLocalImport, LOCAL_IMPORT_ACCEPT } from '../services/localImport';
 
 interface ProjectTimelineProps {
   tasks: ProjectTask[];
@@ -23,6 +24,7 @@ export const ProjectTimeline: React.FC<ProjectTimelineProps> = ({ tasks, onAddTa
   const [mode, setMode] = useState<ModuleMode>('selection');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [aiNote,setAiNote] = useState('');
+  const [aiLocal,setAiLocal] = useState<{title:string;body:string}|null>(null);
   const [aiBusy,setAiBusy] = useState(false);
   const [aiError,setAiError] = useState('');
   const [aiDraft,setAiDraft] = useState<ProjectTask[]>([]);
@@ -33,13 +35,13 @@ export const ProjectTimeline: React.FC<ProjectTimelineProps> = ({ tasks, onAddTa
     return Number.isFinite(d.valueOf()) && d.toISOString().slice(0,10)===value;
   };
   const generateTasks = async () => {
-    const note=notes.find(n=>n.id===aiNote); if(!note) return;
-    const content=new DOMParser().parseFromString(note.content,'text/html').body.textContent||'';
+    const note=notes.find(n=>n.id===aiNote); if(!note&&!aiLocal) return;
+    const content=aiLocal?.body??(new DOMParser().parseFromString(note!.content,'text/html').body.textContent||'');
     if(!content.trim()) {setAiError(zh?'笔记没有可提取的文本':'This note has no text');return;}
     if(!confirm(zh?'将选定的笔记文本发送给配置的 AI 服务？仅生成待确认的任务，不会自动添加。':'Send the selected note text to the configured AI? Tasks are drafts only.')) return;
     setAiBusy(true);setAiError('');setAiDraft([]);
     try{
-      const items=await geminiService.generateTimelineFromNote(note.title+'\n'+content);
+      const items=await geminiService.generateTimelineFromNote((aiLocal?.title||note!.title)+'\n'+content.slice(0,179000));
       const drafts:ProjectTask[]=items.filter(x=>x.title.trim()&&validDate(x.start)&&validDate(x.end)&&x.start<=x.end).slice(0,50).map(x=>({id:crypto.randomUUID(),title:x.title.trim().slice(0,200),start:x.start,end:x.end,status:x.status==='done'?'done':'todo',type:'calendar',color:COLORS[0],createdAt:Date.now()}));
       setAiDraft(drafts);if(!drafts.length)setAiError(zh?'没有识别到明确且有效的日期任务。':'No tasks with explicit valid dates found.');
     }catch(e){setAiError(e instanceof Error?e.message:String(e));}finally{setAiBusy(false);}
@@ -204,9 +206,10 @@ export const ProjectTimeline: React.FC<ProjectTimelineProps> = ({ tasks, onAddTa
         <section className="w-full max-w-2xl border border-slate-800 bg-slate-900 rounded-2xl p-4 space-y-3">
           <h3 className="text-sm font-bold text-indigo-300">{zh?'从已有笔记提取日程（可选）':'Generate calendar tasks from a note (optional)'}</h3>
           <div className="flex flex-wrap gap-2">
-            <select className="flex-1 min-w-0 bg-slate-950 rounded-lg border border-slate-700 p-2 text-sm" disabled={aiBusy} value={aiNote} onChange={e=>{setAiNote(e.target.value);setAiDraft([]);setAiError('');}}><option value="">{zh?'选择笔记':'Select a note'}</option>{notes.filter(n=>n.type==='text').map(n=><option key={n.id} value={n.id}>{n.title}</option>)}</select>
-            <button type="button" disabled={!aiNote||aiBusy} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm disabled:opacity-50" onClick={()=>void generateTasks()}>{aiBusy?(zh?'提取中…':'Generating…'):(zh?'AI 提取':'AI extract')}</button>
+            <select className="flex-1 min-w-0 bg-slate-950 rounded-lg border border-slate-700 p-2 text-sm" disabled={aiBusy} value={aiNote} onChange={e=>{setAiNote(e.target.value);setAiLocal(null);setAiDraft([]);setAiError('');}}><option value="">{zh?'选择笔记':'Select a note'}</option>{notes.filter(n=>n.type==='text').map(n=><option key={n.id} value={n.id}>{n.title}</option>)}</select>
+            <button type="button" disabled={(!aiNote&&!aiLocal)||aiBusy} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm disabled:opacity-50" onClick={()=>void generateTasks()}>{aiBusy?(zh?'提取中…':'Generating…'):(zh?'AI 提取':'AI extract')}</button>
           </div>
+          <label className="block text-xs text-slate-400">{zh?'本地上传日程资料':'Upload local schedule material'}<input type="file" accept={LOCAL_IMPORT_ACCEPT} disabled={aiBusy} className="block w-full py-2" onChange={async e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(!file)return;setAiBusy(true);setAiError('');setAiDraft([]);try{const body=await readLocalImport(file,lang);setAiLocal({title:file.name,body});setAiNote('');}catch(error){setAiError(error instanceof Error?error.message:String(error));}finally{setAiBusy(false);}}}/></label>{aiLocal&&<div className="text-sm text-slate-300">{aiLocal.title} <button type="button" className="text-cyan-300" onClick={()=>setAiLocal(null)}>{zh?'移除':'Remove'}</button></div>}
           {aiError&&<p role="alert" className="text-red-300 text-xs">{aiError}</p>}
           {aiDraft.length>0&&<><p className="text-xs text-slate-400">{zh?'检查任务和日期，删除不需要的任务，再确认添加。':'Review tasks and dates, remove unwanted tasks, then confirm.'}</p><div className="max-h-40 overflow-y-auto space-y-2">{aiDraft.map(task=><div key={task.id} className="flex items-center gap-2 text-sm"><span className="flex-1">{task.title} · {task.start} – {task.end}</span><button type="button" className="text-slate-400 hover:text-red-300" aria-label={zh?'移除':'Remove'} onClick={()=>setAiDraft(prev=>prev.filter(x=>x.id!==task.id))}><X size={14}/></button></div>)}</div><button type="button" className="bg-indigo-600 text-white rounded-lg p-2 text-sm" onClick={()=>{if(onImportTasks(aiDraft)){setAiDraft([]);setMode('calendar');}}}>{zh?'确认添加到日程':'Confirm and add to calendar'}</button></>}
         </section>

@@ -6,6 +6,7 @@ import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { API_KEYS, SERVER_CONFIG, validateRequiredKeys } from "./secrets.mjs";
 import { recognitionStatus, runRecognition } from "../recognition.mjs";
+import { handleBilling, quotaError } from "../billing.mjs";
 import { handleRegistry } from "../registry.mjs";
 
 const { PORT, HOST, MODEL, ALLOWED_ORIGINS } = SERVER_CONFIG;
@@ -90,7 +91,7 @@ function sendJson(res, status, payload, origin = "") {
   res.end(JSON.stringify(payload));
 }
 
-async function readBody(req, maxSize = 15 * 1024 * 1024) {
+async function readBody(req, maxSize = 15 * 1024 * 1024, asRaw=false) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -109,7 +110,7 @@ async function readBody(req, maxSize = 15 * 1024 * 1024) {
     req.on("end", () => {
       try {
         const raw = Buffer.concat(chunks).toString("utf8");
-        resolve(raw ? JSON.parse(raw) : {});
+        resolve(asRaw ? raw : raw ? JSON.parse(raw) : {});
       } catch {
         reject(new Error("Invalid JSON body"));
       }
@@ -305,6 +306,12 @@ const server = http.createServer(async (req, res) => {
       await requireUser(req);
       const payload=await runRecognition(path,await readBody(req,12_000_000),{genai:ai,model:MODEL});
       sendJson(res,200,payload,origin);return;
+    }
+    if (path.startsWith("/api/billing/")) {
+      const method=req.method||"GET",headers=new Headers();for(const key of ["authorization","stripe-signature"])if(req.headers[key])headers.set(key,String(req.headers[key]));
+      const adapter=new Request(url,{method,headers,...(method==="POST"?{body:await readBody(req,1000000,true)}:{})});
+      const result=await handleBilling(adapter,process.env,{json:(status,data)=>new Response(JSON.stringify(data),{status}),getAnon:()=>supabaseAnon,getAdmin:()=>supabaseAdmin,getUserClient:(_env,token)=>getUserClient(token),requireUser:async()=>{const r=await requireUser(req);return {user:r.user,token:r.accessToken}}});
+      sendJson(res,result.status,await result.json(),origin);return;
     }
     if (path.startsWith("/api/registry/")) {
       const method=req.method||"GET", headers=new Headers({"Content-Type":"application/json"});
@@ -512,7 +519,7 @@ const server = http.createServer(async (req, res) => {
         },
         { onConflict: "user_id" }
       );
-      if (error) throw new Error(error.message);
+      if (error) {if(quotaError(error)){sendJson(res,413,{error:"Storage quota exceeded",code:"storage_quota"},origin);return;}throw new Error(error.message);}
       sendJson(res, 200, { ok: true, updatedAt: now }, origin);
       return;
     }

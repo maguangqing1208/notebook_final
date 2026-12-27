@@ -1,8 +1,10 @@
+import { withBrandActivity } from './brandActivity';
 import { tesseractService } from './tesseractService';
 import { geminiService } from './geminiService';
 
 type Result = {text:string;confidence:number|null;engine:'local'|'ai'};
 export async function recognizeImage(src:string,lang:string):Promise<Result> {
+ return withBrandActivity(async()=>{
   let local:Result|null=null;
   let localError:unknown;
   try{
@@ -20,4 +22,5 @@ export async function recognizeImage(src:string,lang:string):Promise<Result> {
   if(local?.text.trim())return local;
   if(localError)throw localError;
   return {text:'',confidence:null,engine:'local'};
+ });
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { LogIn, Mail, Lock, UserPlus, Eye, EyeOff } from 'lucide-react';
 import { authService, type AppSession } from '../services/authService';
+import BrandMark from './BrandMark';
 import { LegalLinks } from './LegalLinks';
 
 interface AuthGateProps {
@@ -63,8 +64,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-indigo-600/20 border-t-indigo-500 rounded-full animate-spin" />
+      <div className="h-screen w-screen athelenena-galaxy text-slate-200 flex items-center justify-center">
+        <BrandMark size={66} running/>
       </div>
     );
   }
@@ -82,7 +83,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const titleStroke = isApp ? '1.9px rgba(100,116,139,0.5)' : '2.25px rgba(100,116,139,0.54)';
 
   return (
-    <div className="min-h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center p-4 sm:p-6 overflow-y-auto relative">
+    <div className="min-h-screen w-screen athelenena-galaxy text-slate-200 flex items-center justify-center p-4 sm:p-6 overflow-y-auto relative">
       <div className="pointer-events-none absolute inset-x-0 top-14 sm:top-[64px] z-0 px-3 text-center">
         <p
           className={titleClass}
@@ -97,12 +98,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
         <div className="relative z-10 mb-5 mt-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-gradient-to-tr from-fuchsia-600 to-rose-500 rounded-xl flex items-center justify-center font-bold text-white shadow-lg text-lg">
-              M
-            </div>
+            <BrandMark size={46}/>
             <div className="flex items-baseline gap-2">
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight leading-none">MyDesktop</h1>
-              <span className="text-[10px] text-slate-500 font-semibold">version 1.0</span>
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight leading-none">athelenena</h1>
+              <span className="text-[10px] text-slate-500 font-semibold">V2</span>
             </div>
           </div>
           <p className="text-[10px] text-slate-500 mt-2 uppercase tracking-[0.2em]">AI Workspace</p>

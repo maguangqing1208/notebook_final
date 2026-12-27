@@ -63,6 +63,9 @@ import { HandwritingCanvas, HandwritingCanvasRef } from './components/Handwritin
 import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
 import { geminiService } from './services/geminiService';
 const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
+import BrandMark from './components/BrandMark';
+import StorageUpgrade, { type StorageStatus, FREE_STORAGE_BYTES } from './components/StorageUpgrade';
+import { apiGet } from './services/apiClient';
 import { recognizeImage } from './services/imageRecognition';
 
 const GraphView = lazy(() => import('./components/GraphView').then((m) => ({ default: m.GraphView })));
@@ -87,14 +90,14 @@ const ensureMathlive = async (): Promise<(latex: string) => string> => {
 
 // --- Translation Data ---
 const BASE_TRANSLATION = {
-  appTitle: 'My Desktop',
+  appTitle: 'athelenena',
   subtitle: 'AI Workspace',
   notes: 'Notes',
   mindmap: 'Mind Map',
   graph: 'Graph',
   aiWorkspace: 'AI workspace',
   aiWorkspaceUpgradePay: 'AI Workspace Upgrade Payment',
-  aiWorkspaceFeatureLocked: 'This is My Desktop 1.0. AI Workspace features will open in 2.0. Please stay tuned.',
+  aiWorkspaceFeatureLocked: 'AI Workspace features are available for free. Upgrade storage beyond 30 MB.',
   rootFolderName: 'My Notebook',
   aiWorkspacePersonalKb: 'Personal Knowledge Base',
   aiWorkspaceMagicSummary: 'Magic Summary Assistant',
@@ -188,8 +191,8 @@ const BASE_TRANSLATION = {
   hide: 'Hide',
   signOut: 'Sign out',
   notebookUsage: 'Notebook Usage',
-  notebookFreeSpace70: 'Free space 80MB',
-  storageLimitReached: 'Storage limit reached (80MB). You cannot save more data.',
+  notebookFreeSpace70: 'Free space 30MB',
+  storageLimitReached: 'Storage limit reached (30MB). You cannot save more data.',
   filterShowAllFiles: 'Show All Files',
   filterShowMarkedOnly: 'Show Marked Files Only',
   searchMatches: 'Matches',
@@ -262,13 +265,13 @@ const BASE_TRANSLATION = {
 const TRANSLATIONS = {
   'zh-CN': {
     ...BASE_TRANSLATION,
-    appTitle: '我的笔记本',
+    appTitle: 'athelenena',
     notes: '笔记',
     mindmap: '思维导图',
     graph: '图谱',
     aiWorkspace: 'AI 工作台',
     aiWorkspaceUpgradePay: 'AI工作台升级付费',
-    aiWorkspaceFeatureLocked: '此版本为My desktop 1.0版本，AI功能台功能会在2.0版本开放，敬请期待',
+    aiWorkspaceFeatureLocked: 'AI 工作台功能免费开放，空间超过30M需升级。',
     rootFolderName: '我的笔记本',
     aiWorkspacePersonalKb: '个人知识库',
     aiWorkspaceMagicSummary: '魔法总结助手',
@@ -350,8 +353,8 @@ const TRANSLATIONS = {
     hide: '隐藏',
     signOut: '退出登录',
     notebookUsage: '笔记空间使用',
-    notebookFreeSpace70: '免费使用空间80MB',
-    storageLimitReached: '已达到 80MB 空间上限，无法继续存储。',
+    notebookFreeSpace70: '免费使用空间30MB',
+    storageLimitReached: '已达到 30MB 空间上限，无法继续存储。',
     filterShowAllFiles: '显示全部文件',
     filterShowMarkedOnly: '仅显示已标记',
     searchMatches: '匹配结果',
@@ -422,13 +425,13 @@ const TRANSLATIONS = {
   },
   'zh-TW': {
     ...BASE_TRANSLATION,
-    appTitle: '我的筆記本',
+    appTitle: 'athelenena',
     notes: '筆記',
     mindmap: '思維導圖',
     graph: '圖譜',
     aiWorkspace: 'AI 工作台',
     aiWorkspaceUpgradePay: 'AI工作台升級付費',
-    aiWorkspaceFeatureLocked: '此版本為 My desktop 1.0 版本，AI功能台功能會在 2.0 版本開放，敬請期待',
+    aiWorkspaceFeatureLocked: 'AI 工作台功能免費開放，空間超過30M需升級。',
     rootFolderName: '我的筆記本',
     aiWorkspacePersonalKb: '個人知識庫',
     aiWorkspaceMagicSummary: '魔法總結助手',
@@ -500,8 +503,8 @@ const TRANSLATIONS = {
     hide: '隱藏',
     signOut: '登出',
     notebookUsage: '筆記空間使用',
-    notebookFreeSpace70: '免費使用空間80MB',
-    storageLimitReached: '已達到 80MB 空間上限，無法繼續儲存。',
+    notebookFreeSpace70: '免費使用空間30MB',
+    storageLimitReached: '已達到 30MB 空間上限，無法繼續儲存。',
     filterShowAllFiles: '顯示全部檔案',
     filterShowMarkedOnly: '僅顯示已標記',
     searchMatches: '匹配結果',
@@ -575,7 +578,7 @@ const TRANSLATIONS = {
   },
   fr: {
     ...BASE_TRANSLATION,
-    appTitle: 'Mon Bureau',
+    appTitle: 'athelenena',
     notes: 'Notes',
     mindmap: 'Carte mentale',
     graph: 'Graphe',
@@ -647,15 +650,15 @@ const TRANSLATIONS = {
     clearSelection: 'Effacer la sélection',
     close: 'Fermer',
     hide: 'Masquer',
-    notebookFreeSpace70: 'Espace gratuit 80MB',
-    storageLimitReached: 'Limite de stockage atteinte (80MB). Impossible d’enregistrer davantage.',
+    notebookFreeSpace70: 'Espace gratuit 30MB',
+    storageLimitReached: 'Limite de stockage atteinte (30MB). Impossible d’enregistrer davantage.',
     save: 'Enregistrer',
     cancel: 'Annuler',
     exportPdf: 'PDF'
   },
   ja: {
     ...BASE_TRANSLATION,
-    appTitle: 'マイデスクトップ',
+    appTitle: 'athelenena',
     notes: 'ノート',
     mindmap: 'マインドマップ',
     graph: 'グラフ',
@@ -727,8 +730,8 @@ const TRANSLATIONS = {
     clearSelection: '選択を解除',
     close: '閉じる',
     hide: '非表示',
-    notebookFreeSpace70: '無料利用枠 80MB',
-    storageLimitReached: '容量上限（80MB）に達したため、これ以上保存できません。',
+    notebookFreeSpace70: '無料利用枠 30MB',
+    storageLimitReached: '容量上限（30MB）に達したため、これ以上保存できません。',
     save: '保存',
     cancel: 'キャンセル',
     exportPdf: 'PDF'
@@ -776,7 +779,7 @@ export const createDefaultWorkspace = (lang: LangKey = DEFAULT_LANG): WorkspaceS
         id: 'n1',
         parentId: 'f1',
         title: 'Welcome',
-        content: '<div>Welcome to MyDesktop AI.</div>',
+        content: '<div>Welcome to athelenena.</div>',
         tags: ['intro'],
         updatedAt: now,
         type: 'text',
@@ -863,8 +866,7 @@ const formatBytes = (bytes: number) => {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 };
 
-const FREE_STORAGE_LIMIT_BYTES = 80 * 1024 * 1024;
-const AI_WORKSPACE_PAID_STORAGE_KEY = 'ai_workspace_paid';
+// Storage is enforced by the authenticated server; old client-side AI paywall removed.
 const DEFAULT_PHOTO_MARK_COLOR = '#f59e0b';
 const PHOTO_MARK_COLORS = ['#f59e0b', '#ef4444', '#22c55e', '#38bdf8', '#a855f7', '#f472b6', '#ffffff', '#000000'];
 type PhotoDrawTool = 'pencil' | 'line' | 'arrow' | 'rect' | 'ellipse' | 'circle';
@@ -1355,14 +1357,27 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const [cameraZoom, setCameraZoom] = useState(1);
   const [isRecordingMemo, setIsRecordingMemo] = useState(false);
   const [isRecordingMemoProcessing, setIsRecordingMemoProcessing] = useState(false);
-  const [aiWorkspaceUnlocked, setAiWorkspaceUnlocked] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(AI_WORKSPACE_PAID_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  
+  const [storageStatus,setStorageStatus] = useState<StorageStatus|null>(null);
+  const [storageStatusError,setStorageStatusError] = useState('');
+  const [storageUpgradeOpen,setStorageUpgradeOpen] = useState(false);
+  const [storageStatusLoading,setStorageStatusLoading] = useState(false);
+  const refreshStorageStatus = async () => {
+    setStorageStatusLoading(true);
+    try { setStorageStatus(await apiGet<StorageStatus>('/api/billing/status',true));setStorageStatusError(''); }
+    catch(e){setStorageStatusError(e instanceof Error?e.message:String(e));}
+    finally{setStorageStatusLoading(false);}
+  };
+  useEffect(()=>{
+    void refreshStorageStatus();
+    const refresh=()=>void refreshStorageStatus();
+    const quota=()=>{setStorageUpgradeOpen(true);void refreshStorageStatus();};
+    window.addEventListener('focus',refresh);window.addEventListener('athelenena-storage-changed',refresh);window.addEventListener('athelenena-storage-quota',quota);
+    return()=>{window.removeEventListener('focus',refresh);window.removeEventListener('athelenena-storage-changed',refresh);window.removeEventListener('athelenena-storage-quota',quota);};
+  },[]);
+  const otherStorageBytes=(storageStatus?.archive_bytes||0)+(storageStatus?.agent_bytes||0);
+  const storageCapacity=storageStatus?.limit_bytes||FREE_STORAGE_BYTES;
+  const workspaceCapacity=Math.max(0,storageCapacity-otherStorageBytes);
+
   const [blockPortals, setBlockPortals] = useState<React.ReactNode[]>([]);
 
   const editorRef = useRef<HTMLDivElement>(null);
@@ -1398,7 +1413,6 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     onMove: ((event: MouseEvent) => void) | null;
     onUp: (() => void) | null;
   } | null>(null);
-  const stripeCheckoutUrl = (import.meta.env.VITE_STRIPE_CHECKOUT_URL as string | undefined)?.trim() || '/api/billing/stripe/checkout';
 
   const estimateWorkspaceSizeWithCache = (
     targetNotes: Note[],
@@ -1514,35 +1528,10 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     () => estimateWorkspaceSizeWithCache(notes, folders, notebooks, tasks),
     [notes, folders, notebooks, tasks]
   );
-  const notebookUsage = useMemo(() => formatBytes(workspaceUsageBytes), [workspaceUsageBytes]);
+  const totalStorageBytes = workspaceUsageBytes + otherStorageBytes;
+  const notebookUsage = formatBytes(totalStorageBytes);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const isPaymentSuccess =
-      params.get('payment') === 'success' ||
-      params.get('paid') === '1' ||
-      params.get('stripe') === 'success';
-
-    if (!isPaymentSuccess) return;
-
-    setAiWorkspaceUnlocked(true);
-    try {
-      window.localStorage.setItem(AI_WORKSPACE_PAID_STORAGE_KEY, '1');
-    } catch {
-      // Ignore storage write errors and keep in-memory unlock state.
-    }
-
-    params.delete('payment');
-    params.delete('paid');
-    params.delete('stripe');
-    const nextQuery = params.toString();
-    const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
-    window.history.replaceState({}, '', nextUrl);
-  }, []);
-
-  const handleAiWorkspaceUpgrade = () => {
-    window.location.href = stripeCheckoutUrl;
-  };
+  const handleStorageUpgrade = () => {setStorageUpgradeOpen(true);void refreshStorageStatus();};
 
   const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -1726,7 +1715,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const now = Date.now();
     if (now - storageLimitNotifyAtRef.current < 1200) return;
     storageLimitNotifyAtRef.current = now;
-    alert(t.storageLimitReached);
+    setStorageUpgradeOpen(true);
   };
 
   const canStoreWorkspace = (
@@ -1740,7 +1729,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
       nextNotes === notes && nextFolders === folders && nextNotebooks === notebooks && nextTasks === tasks
         ? workspaceUsageBytes
         : estimateWorkspaceSizeWithCache(nextNotes, nextFolders, nextNotebooks, nextTasks);
-    if (nextBytes <= FREE_STORAGE_LIMIT_BYTES) return true;
+    if (nextBytes <= workspaceCapacity || nextBytes <= workspaceUsageBytes) return true;
     if (notify) notifyStorageLimit();
     return false;
   };
@@ -1749,19 +1738,19 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const currentSize = estimateNoteSize(note);
     const nextSize = estimateNoteSize({ ...note, ...patch });
     const nextBytes = workspaceUsageBytes - currentSize + nextSize;
-    if (nextBytes <= FREE_STORAGE_LIMIT_BYTES) return true;
-    if (workspaceUsageBytes > FREE_STORAGE_LIMIT_BYTES && nextSize <= currentSize) return true;
+    if (nextBytes <= workspaceCapacity) return true;
+    if (workspaceUsageBytes > workspaceCapacity && nextSize <= currentSize) return true;
     if (notify) notifyStorageLimit();
     return false;
   };
 
   useEffect(() => {
-    const isOverLimit = workspaceUsageBytes > FREE_STORAGE_LIMIT_BYTES;
+    const isOverLimit = workspaceUsageBytes > workspaceCapacity;
     if (isOverLimit && !wasStorageOverLimitRef.current) {
       notifyStorageLimit();
     }
     wasStorageOverLimitRef.current = isOverLimit;
-  }, [workspaceUsageBytes, t.storageLimitReached]);
+  }, [workspaceUsageBytes, workspaceCapacity]);
 
   const updateNote = (id: string, updates: Partial<Note>, options?: { skipStorageCheck?: boolean }) => {
     setNotes((prev) => {
@@ -3120,7 +3109,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !activeNote) return;
-    if (workspaceUsageBytes >= FREE_STORAGE_LIMIT_BYTES) {
+    if (workspaceUsageBytes >= workspaceCapacity) {
       notifyStorageLimit();
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
@@ -3141,7 +3130,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const file = e.target.files?.[0];
     if (!file || !activeNote) return;
     const estimatedAdded = Math.ceil(file.size * 1.4);
-    if (workspaceUsageBytes + estimatedAdded > FREE_STORAGE_LIMIT_BYTES) {
+    if (workspaceUsageBytes + estimatedAdded > workspaceCapacity) {
       notifyStorageLimit();
       if(imageInputRef.current) imageInputRef.current.value = '';
       return;
@@ -3227,7 +3216,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const file = e.target.files?.[0];
     if (!file || !activeNote) return;
     const estimatedAdded = Math.ceil(file.size * 1.4);
-    if (workspaceUsageBytes + estimatedAdded > FREE_STORAGE_LIMIT_BYTES) {
+    if (workspaceUsageBytes + estimatedAdded > workspaceCapacity) {
       notifyStorageLimit();
       if (cameraInputRef.current) cameraInputRef.current.value = '';
       return;
@@ -3440,7 +3429,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const file = e.target.files?.[0];
     if (!file || !activeNote) return;
     const estimatedAdded = Math.ceil(file.size * 1.4);
-    if (workspaceUsageBytes + estimatedAdded > FREE_STORAGE_LIMIT_BYTES) {
+    if (workspaceUsageBytes + estimatedAdded > workspaceCapacity) {
       notifyStorageLimit();
       if (audioInputRef.current) audioInputRef.current.value = '';
       return;
@@ -4162,7 +4151,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   };
 
   return (
-    <div className="flex h-[100dvh] bg-[#020617] text-slate-200 overflow-hidden font-sans">
+    <div className="flex h-[100dvh] athelenena-galaxy text-slate-200 overflow-hidden font-sans">
       <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} accept="*" />
       <input type="file" ref={imageInputRef} className="hidden" onChange={handleImageUpload} accept="image/*" />
       <input type="file" ref={audioInputRef} className="hidden" onChange={handleAudioUpload} accept="audio/*" />
@@ -4475,10 +4464,13 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         <aside className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} fixed md:relative md:translate-x-0 z-[150] h-full w-[86vw] max-w-[340px] md:w-80 transition-transform duration-300 border-r border-slate-900 bg-slate-950 flex flex-col overflow-hidden`}>
           <div className="p-4 flex items-center justify-between border-b border-slate-900">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-tr from-fuchsia-600 to-rose-500 rounded-xl flex items-center justify-center font-bold text-white shadow-lg text-xl">M</div>
-              <div><h1 className="font-extrabold text-lg tracking-tight leading-none">MyDesktop</h1><span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{t.subtitle}</span></div>
+              <BrandMark size={46} running={isProcessing||isRecordingMemoProcessing||formulaConverting}/>
+              <div><h1 className="font-extrabold text-lg tracking-tight leading-none">athelenena</h1><span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{t.subtitle}</span></div>
             </div>
             <button onClick={() => setSidebarOpen(false)} className="p-1.5 text-slate-500 hover:text-white"><X size={20} /></button>
+          </div>
+          <div className="px-3 pt-3 pb-1">
+            <button type="button" onClick={() => {setAiWorkspaceModule('home');setViewMode('settings');if(window.innerWidth<768)setSidebarOpen(false);}} className={`w-full flex items-center justify-start gap-2.5 px-3 py-2 rounded-xl border text-sm font-bold transition-colors ${viewMode==='settings'?'bg-cyan-600/20 text-cyan-100 border-cyan-500/40':'bg-slate-900/55 border-slate-800 text-slate-200 hover:border-indigo-400/60'}`}><Settings2 size={17}/>{t.aiWorkspace}</button>
           </div>
           <div className="px-3 py-3 grid grid-cols-4 gap-2 border-b border-slate-900 bg-slate-900/20">
             <button
@@ -4581,13 +4573,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               <Share2 size={14} />
               <span className="text-[11px] font-bold">{t.graph}</span>
             </button>
-            <button
-              onClick={() => { setAiWorkspaceModule('home'); setViewMode('settings'); if(window.innerWidth < 768) setSidebarOpen(false); }}
-              className={`w-full mb-2 p-2 rounded-xl flex items-center justify-center gap-2 transition-all ${viewMode === 'settings' ? 'bg-cyan-600/20 text-cyan-300 border border-cyan-500/20' : 'text-slate-500 hover:bg-slate-800/50 border border-slate-800/60'}`}
-            >
-              <Settings2 size={14} />
-              <span className="text-[11px] font-bold">{t.aiWorkspace}</span>
-            </button>
+
             {onSignOut && (
               <div className="mb-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-2 py-2">
                 <div className="px-1 text-[10px] text-slate-500 flex items-center justify-between gap-2">
@@ -4602,9 +4588,10 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                 </div>
               </div>
             )}
-            <div className="text-[10px] text-slate-500 px-1 flex items-center justify-between">
-              <span>{t.notebookUsage}</span>
-              <span className="font-bold text-slate-400">{notebookUsage} / {t.notebookFreeSpace70}</span>
+            <div className="px-1 space-y-2">
+              <div className="text-[11px] text-slate-400 flex items-center justify-between"><span>{lang.startsWith('zh')?'存储空间':'Storage'}</span><span className="font-bold">{notebookUsage} / {storageStatus?.plan==='paid' ? formatBytes(storageCapacity) : '30 MB'}</span></div>
+              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div className="h-full rounded-full bg-indigo-400 transition-all" style={{width:Math.min(100,totalStorageBytes/Math.max(1,storageCapacity)*100)+'%'}}/></div>
+              <button type="button" onClick={handleStorageUpgrade} className="w-full rounded-lg border border-slate-700 py-2 px-2 text-xs text-indigo-200 hover:border-indigo-400 flex items-center justify-between"><span>{lang.startsWith('zh')?'空间超过30M':'Beyond 30 MB'}</span><span>{storageStatus?.plan==='paid'?(lang.startsWith('zh')?'管理订阅':'Manage'):(lang.startsWith('zh')?'付费升级':'Upgrade')}</span></button>
             </div>
           </div>
         </aside>
@@ -5018,7 +5005,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               <ProjectTimeline tasks={tasks} onAddTask={handleAddTask} onUpdateTask={handleUpdateTask} onDeleteTask={handleDeleteTask} onImportTasks={handleImportTasks} notes={notes} lang={lang} t={t} />
             </Suspense>
           ) : viewMode === 'settings' ? (
-            aiWorkspaceUnlocked && aiWorkspaceModule !== 'home' ? (
+            aiWorkspaceModule !== 'home' ? (
               <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{t.loading}</div>}>
                 <AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} onBack={() => setAiWorkspaceModule('home')} workspaceTitle={t.aiWorkspace} knowledgeTitle={t.aiWorkspacePersonalKb} summaryTitle={t.aiWorkspaceMagicSummary} notes={notes} folders={folders} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
                   if (!folders.some(f => f.id === draft.folderId)) return false;
@@ -5033,58 +5020,13 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             ) : (
             <div className="h-full overflow-y-auto p-5 md:p-8">
               <div className="max-w-4xl mx-auto space-y-4">
-                <button
-                  type="button"
-                  onClick={handleAiWorkspaceUpgrade}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full border text-sm font-bold transition-colors ${
-                    aiWorkspaceUnlocked
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
-                      : 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-                  }`}
-                >
-                  {aiWorkspaceUnlocked ? <Unlock size={18} /> : <Lock size={18} />}
-                  <span>{t.aiWorkspaceUpgradePay}</span>
-                </button>
-                {!aiWorkspaceUnlocked && (
-                  <div className="text-sm text-slate-400 font-semibold">{t.aiWorkspaceFeatureLocked}</div>
-                )}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <button
-                    type="button"
-                    disabled={!aiWorkspaceUnlocked}
-                    onClick={() => setAiWorkspaceModule('knowledge')}
-                    className={`text-left rounded-2xl border p-5 transition-colors ${
-                      aiWorkspaceUnlocked
-                        ? 'border-cyan-500/40 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/20'
-                        : 'border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed'
-                    }`}
-                  >
-                    <div className={`text-base font-black ${aiWorkspaceUnlocked ? 'text-cyan-100' : 'text-slate-600'}`}>{t.aiWorkspacePersonalKb}</div>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!aiWorkspaceUnlocked}
-                    onClick={() => setAiWorkspaceModule('summary')}
-                    className={`text-left rounded-2xl border p-5 transition-colors ${
-                      aiWorkspaceUnlocked
-                        ? 'border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-100 hover:bg-fuchsia-500/20'
-                        : 'border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed'
-                    }`}
-                  >
-                    <div className={`text-base font-black ${aiWorkspaceUnlocked ? 'text-fuchsia-100' : 'text-slate-600'}`}>{t.aiWorkspaceMagicSummary}</div>
-                  </button>
-                  <button type="button" disabled className="text-left rounded-2xl border p-5 border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed">
-                    <div className="text-base font-black text-slate-600">{t.aiWorkspaceCollab}</div>
-                    <div className="text-xs mt-1">{lang.startsWith('zh') ? '待开发' : 'Coming later'}</div>
-                  </button>
-                  <button type="button" disabled={!aiWorkspaceUnlocked} onClick={() => setAiWorkspaceModule('assets')}
-                    className={`text-left rounded-2xl border p-5 transition-colors ${aiWorkspaceUnlocked ? 'border-indigo-500/40 bg-indigo-500/10 text-indigo-100 hover:bg-indigo-500/20' : 'border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed'}`}>
-                    <div className="text-base font-black">Bot / Agent</div>
-                  </button>
-                  <button type="button" disabled={!aiWorkspaceUnlocked} onClick={() => setAiWorkspaceModule('archives')}
-                    className={`text-left rounded-2xl border p-5 transition-colors ${aiWorkspaceUnlocked ? 'border-teal-500/40 bg-teal-500/10 text-teal-100 hover:bg-teal-500/20' : 'border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed'}`}>
-                    <div className="text-base font-black">{lang.startsWith('zh') ? '压缩资料归档' : 'Compressed archives'}</div>
-                  </button>
+                <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-100">{t.aiWorkspace}</h2><p className="text-sm text-slate-400 mt-1">{lang.startsWith('zh')?'AI 功能免费开放 · 存储超过 30 MB 时升级空间':'AI features are free · Upgrade storage beyond 30 MB'}</p></div><BrandMark size={54}/></div>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  <button type="button" onClick={() => setAiWorkspaceModule('knowledge')} className="text-left rounded-2xl border p-5 border-cyan-500/40 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/20"><div className="text-base font-black">{t.aiWorkspacePersonalKb}</div></button>
+                  <button type="button" onClick={() => setAiWorkspaceModule('summary')} className="text-left rounded-2xl border p-5 border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-100 hover:bg-fuchsia-500/20"><div className="text-base font-black">{t.aiWorkspaceMagicSummary}</div></button>
+                  <button type="button" onClick={() => setAiWorkspaceModule('assets')} className="text-left rounded-2xl border p-5 border-indigo-500/40 bg-indigo-500/10 text-indigo-100 hover:bg-indigo-500/20"><div className="text-base font-black">Bot / Agent</div></button>
+                  <button type="button" onClick={() => setAiWorkspaceModule('archives')} className="text-left rounded-2xl border p-5 border-teal-500/40 bg-teal-500/10 text-teal-100 hover:bg-teal-500/20"><div className="text-base font-black">{lang.startsWith('zh')?'压缩资料归档':'Compressed archives'}</div></button>
+                  <button type="button" disabled className="text-left rounded-2xl border p-5 border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed"><div className="text-base font-black">{t.aiWorkspaceCollab}</div><div className="text-xs mt-1">{lang.startsWith('zh')?'待开发':'Coming later'}</div></button>
                 </div>
               </div>
             </div>
@@ -5096,7 +5038,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
       {/* Portals for Excel Blocks */}
       {blockPortals}
 
-      {isProcessing && <div className="fixed inset-0 bg-slate-950/90 backdrop-blur-2xl z-[200] flex items-center justify-center"><div className="bg-slate-900 p-12 rounded-[40px] border border-slate-800 flex flex-col items-center gap-6"><div className="w-16 h-16 border-4 border-indigo-600/20 border-t-indigo-500 rounded-full animate-spin" /><p className="text-white font-black tracking-widest text-[10px] uppercase animate-pulse">{t.loading}</p></div></div>}
+      {storageUpgradeOpen && <StorageUpgrade lang={lang} status={storageStatus} loading={storageStatusLoading} statusError={storageStatusError} localUsedBytes={totalStorageBytes} onRefresh={refreshStorageStatus} onClose={()=>setStorageUpgradeOpen(false)}/>}
+      {isProcessing && <div className="fixed inset-0 bg-slate-950/90 backdrop-blur-2xl z-[200] flex items-center justify-center"><div className="bg-slate-900 p-12 rounded-[40px] border border-slate-800 flex flex-col items-center gap-6"><BrandMark size={84} running/><p className="text-white font-black tracking-widest text-[10px] uppercase animate-pulse">{t.loading}</p></div></div>}
     </div>
   );
 };

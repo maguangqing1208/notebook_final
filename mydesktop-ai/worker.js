@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
+import { handleBilling, quotaError } from "./billing.mjs";
 import { handleRegistry } from "./registry.mjs";
 import { configuredModel, recognitionStatus, limitedJson, runRecognition } from "./recognition.mjs";
 
@@ -163,6 +164,7 @@ async function handleApi(request, env) {
 
   try {
     if (path === "/api/health" && method === "GET") return json(200,{service:"mydesktop",backend:"cloudflare-worker",status:"ready"});
+    if (path.startsWith("/api/billing/")) return await handleBilling(request, env, {json,requireUser,getAnon,getUserClient,getAdmin});
     if (path.startsWith("/api/registry/")) return await handleRegistry(request, env, { json, requireUser, getAnon, getUserClient, ai, model });
     if (path === "/api/_env" && method === "GET") {
       await requireUser(request,getAnon(env));
@@ -268,7 +270,7 @@ async function handleApi(request, env) {
       const { error } = await db
         .from("workspaces")
         .upsert({ user_id: user.id, data: b.workspace, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
-      if (error) throw new Error(error.message);
+      if (error) { if(quotaError(error)) return json(413,{error:"Storage quota exceeded",code:"storage_quota"}); throw new Error(error.message); }
       return json(200, { ok: true });
     }
 

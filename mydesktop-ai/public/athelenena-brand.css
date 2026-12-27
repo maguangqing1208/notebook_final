@@ -1,0 +1,14 @@
+/* athelenena original star-A mascot and thin galaxy atmosphere. */
+.athelenena-galaxy{background-color:#020617;background-image:radial-gradient(ellipse at 78% 7%,rgba(99,79,185,.14),transparent 39%),radial-gradient(ellipse at 90% 56%,rgba(16,93,138,.075),transparent 37%),radial-gradient(circle at 87% 25%,rgba(221,230,255,.28) 0 1px,transparent 1.5px),radial-gradient(circle at 69% 11%,rgba(221,230,255,.20) 0 1px,transparent 1.4px),radial-gradient(circle at 97% 44%,rgba(177,200,255,.20) 0 1px,transparent 1.4px)}
+.athelenena-mark{--brand-size:44px;--brand-rx:0deg;--brand-ry:0deg;--brand-rz:0deg;position:relative;width:var(--brand-size);height:var(--brand-size);flex:0 0 var(--brand-size);display:inline-grid;place-items:center;border-radius:27%;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 72% 20%,#4b428c 0,transparent 54%),radial-gradient(ellipse at 16% 76%,#1d4874 0,transparent 50%),#0a122d;border:1px solid rgba(165,180,252,.38);box-shadow:0 3px 13px #0008,inset 0 0 12px #6662a333;transform:translateZ(0)}
+.athelenena-mark::before,.athelenena-mark::after{content:"";position:absolute;pointer-events:none;inset:0;z-index:-1}
+.athelenena-mark::before{background:radial-gradient(circle at 16% 23%,#fff 0 1px,transparent 1.3px),radial-gradient(circle at 87% 16%,#bbd5ff 0 1px,transparent 1.3px),radial-gradient(circle at 78% 84%,#d7c1ff 0 1px,transparent 1.3px),radial-gradient(circle at 27% 86%,#a0d7ff 0 .8px,transparent 1.2px);opacity:.75}
+.athelenena-mark::after{inset:11%;border-radius:50%;border:1px solid #9eacff22;transform:rotate(-34deg) scaleY(.62)}
+.athelenena-mark-tilt{display:grid;place-items:center;width:90%;height:90%;transform:perspective(100px) rotateX(var(--brand-rx)) rotateY(var(--brand-ry)) rotateZ(var(--brand-rz));transition:transform .22s cubic-bezier(.2,.75,.25,1);will-change:transform}
+.athelenena-mark-art{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 3px #0007)}
+.athelenena-mark[data-running="true"]{box-shadow:0 0 13px #a49bff70,inset 0 0 14px #7889ff44;border-color:#b1c8ff99}
+.athelenena-mark[data-running="true"] .athelenena-mark-art{animation:athelenena-spin 1.9s cubic-bezier(.55,.10,.45,.92) infinite}
+.athelenena-mark[data-running="true"]::after{animation:athelenena-orbit 2.4s linear infinite;border-color:#bbcbff80}
+@keyframes athelenena-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes athelenena-orbit{from{transform:rotate(0deg) scaleY(.70)}to{transform:rotate(360deg) scaleY(.70)}}
+@media(prefers-reduced-motion:reduce){.athelenena-mark-tilt{transform:none!important;transition:none!important}.athelenena-mark-art,.athelenena-mark::after{animation:none!important}}

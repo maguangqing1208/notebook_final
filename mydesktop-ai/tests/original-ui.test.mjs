@@ -9,7 +9,11 @@ test('original AI Workspace contains V2 modules without a separate vault or reco
  for(const mode of ['knowledge','summary','assets','archives'])assert.match(app,new RegExp("setAiWorkspaceModule\\('"+mode+"'\\)"));
  assert.doesNotMatch(app,/setViewMode\('vault'\)/);
  assert.doesNotMatch(vault,/RecognitionPanel|识别接口/);
- assert.match(app,/aiWorkspaceUnlocked && aiWorkspaceModule !== 'home'/);
+ assert.doesNotMatch(app,/aiWorkspaceUnlocked/);
+ assert.match(app,/aiWorkspaceModule !== 'home'/);
+ assert.match(app,/空间超过30M/);
+ assert.match(vault,/登记原平台链接/);
+ assert.match(vault,/本地上传标准 JSON/);
  assert.match(app,/hash\.startsWith\('#mdclip='\) \? 'knowledge' : 'assets'/);
 });
 test('original recognition controls use the intended service while local export remains local',()=>{
@@ -41,3 +45,5 @@ test('summary only sends selected owner-scoped synced note after consent',async(
  const res=await handleRegistry(req({summary:true,ask:true,consent:true,note_id:'note-a'}),{},helpers);
  assert.equal(res.status,200);assert.equal(res.data.sources[0].note_id,'note-a');assert.match(sent,/selected material/);assert.doesNotMatch(sent,/other private material/);
 });
+
+test('local summary requires explicit consent and does not query or save the workspace',async()=>{let sent='';const helpers={json:(status,data)=>({status,data}),getAnon:()=>({}),requireUser:async()=>({user:{id:'owner-a'},token:'test'}),getUserClient:()=>({from(){throw Error('Unexpected workspace access')}}),ai:()=>({models:{generateContent:async({contents})=>{sent=contents;return {text:'summary'}}}}),model:()=> 'test-model'};const req=b=>new Request('https://test.invalid/api/registry/search',{method:'POST',body:JSON.stringify(b)});await assert.rejects(handleRegistry(req({summary:true,ask:true,local_text:'local content'}),{},helpers),/consent/);const res=await handleRegistry(req({summary:true,ask:true,consent:true,local_text:'local content',local_title:'test.txt'}),{},helpers);assert.equal(res.status,200);assert.deepEqual(res.data.sources,[]);assert.match(sent,/local content/);});
