@@ -16,6 +16,8 @@ test('original AI Workspace contains V2 modules without a separate vault or reco
  assert.ok(app.indexOf('<WorkspaceDrawer')<app.indexOf('{notebooks.map(nb'));
  assert.match(drawer,/aria-expanded=/);
  assert.match(drawer,/setPointerCapture/);
+ // Re-entering the original editor after switching workspace views must hydrate the note.
+ assert.match(app,/\[activeNoteId, viewMode, activeNote\?\.type\]/);
  assert.match(load('public/athelenena-brand.css'),/grid-template-rows:1fr/);
  assert.match(vault,/登记原平台链接/);
  assert.match(vault,/本地上传标准 JSON/);

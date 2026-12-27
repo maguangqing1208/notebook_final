@@ -1674,14 +1674,14 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     };
   }, [cameraStream]);
 
+  // The contentEditable node is unmounted by other workspace views. Rehydrate on return,
+  // even when the active note ID has not changed, without overwriting live edits on input.
   useEffect(() => {
-    if (editorRef.current && activeNote) {
-       if (Math.abs(editorRef.current.innerHTML.length - activeNote.content.length) > 10 || editorRef.current.innerHTML === '') {
-          editorRef.current.innerHTML = activeNote.content;
-       }
+    if (viewMode === 'notes' && editorRef.current && activeNote?.type === 'text') {
+       editorRef.current.innerHTML = activeNote.content || '';
        hydrateAudioWidgetsInEditor();
     }
-  }, [activeNoteId]); 
+  }, [activeNoteId, viewMode, activeNote?.type]);
 
   useEffect(() => {
     setIsPenMode(false);
@@ -1862,7 +1862,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         return null;
     }).filter(Boolean);
     setBlockPortals(portals);
-  }, [activeNote?.blocks, activeNoteId, editingMindMapBlockId, t.deleteBlock, t.mindMapBadge]); 
+  }, [activeNote?.blocks, activeNoteId, viewMode, editingMindMapBlockId, t.deleteBlock, t.mindMapBadge]); 
 
   const applyLocalStyle = (type: 'font' | 'size' | 'color', val: string) => {
     document.execCommand('styleWithCSS', false, 'true');
@@ -4611,7 +4611,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                   if (!searchOpen) setSearchResults(searchNotes(searchKeyword));
                 }}
                 className="p-2 rounded-xl text-slate-500 hover:bg-slate-800 hover:text-white transition-all flex items-center gap-1"
-                title="鎼滅储"
+                title={lang.startsWith('zh')?'搜索':'Search'}
               >
                 <Search size={18} />
               </button>
