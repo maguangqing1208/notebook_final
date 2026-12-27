@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
+import { handleRegistry } from "./registry.mjs";
 
 export default {
   async fetch(request, env) {
@@ -31,6 +32,8 @@ function withCors(response, request, env) {
   const allow = allowedOrigins(env);
   h.set("Access-Control-Allow-Origin", allow.length ? (allow.includes(origin) ? origin : allow[0]) : "*");
   h.set("Vary", "Origin");
+  if (new URL(request.url).pathname.startsWith("/api/registry/")) h.set("Cache-Control","no-store");
+  if (new URL(request.url).pathname.startsWith("/api/registry/public/")) h.set("Access-Control-Allow-Origin","*");
   h.set("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
   h.set("Access-Control-Allow-Headers", "Content-Type,Authorization");
   return new Response(response.body, { status: response.status, headers: h });
@@ -251,6 +254,7 @@ async function handleApi(request, env) {
   const method = request.method.toUpperCase();
 
   try {
+    if (path.startsWith("/api/registry/")) return await handleRegistry(request, env, { json, requireUser, getAnon, getUserClient, ai, model });
     if (path === "/api/_env" && method === "GET") {
       return json(200, {
         has_SUPABASE_URL: !!envValue(env, ["SUPABASE_URL", "VITE_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),

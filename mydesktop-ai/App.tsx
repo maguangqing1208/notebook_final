@@ -62,6 +62,7 @@ import { Note, Notebook, Folder as FolderType, ProjectTask, ViewMode, NoteStyle,
 import { HandwritingCanvas, HandwritingCanvasRef } from './components/HandwritingCanvas';
 import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
 import { geminiService } from './services/geminiService';
+const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
 import { tesseractService } from './services/tesseractService';
 
 const GraphView = lazy(() => import('./components/GraphView').then((m) => ({ default: m.GraphView })));
@@ -1290,6 +1291,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
   const [activeNoteId, setActiveNoteId] = useState<string | null>(seededWorkspace.activeNoteId);
   const [viewMode, setViewMode] = useState<ViewMode>(seededWorkspace.viewMode);
+  useEffect(() => { if (/^#md(clip|agent|import)=/.test(window.location.hash)) setViewMode('vault'); }, []);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const lastMobileRef = useRef<boolean>(window.innerWidth < 768);
@@ -4530,6 +4532,11 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             })}
           </div>
           <div className="border-t border-slate-900 p-3 bg-slate-950/90">
+            <button type="button"
+              onClick={() => { setViewMode('vault'); if(window.innerWidth < 768) setSidebarOpen(false); }}
+              className={`w-full mb-2 p-2 rounded-xl flex items-center justify-center gap-2 transition-all ${viewMode === 'vault' ? 'bg-indigo-600/20 text-cyan-300 border border-indigo-500/30' : 'text-slate-400 border border-slate-800/60'}`}>
+              <Book size={14} /><span className="text-[11px] font-bold">{lang === 'zh-CN' || lang === 'zh-TW' ? 'AI 资产与知识库' : 'AI Assets & Vault'}</span>
+            </button>
             <button
               onClick={() => { setViewMode('graph'); if(window.innerWidth < 768) setSidebarOpen(false); }}
               className={`w-full mb-2 p-2 rounded-xl flex items-center justify-center gap-2 transition-all ${viewMode === 'graph' ? 'bg-purple-600/20 text-purple-400 border border-purple-500/20' : 'text-slate-500 hover:bg-slate-800/50 border border-slate-800/60'}`}
@@ -4964,6 +4971,16 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                 )}
               </div>
             </div>
+          ) : viewMode === 'vault' ? (
+            <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">Loading vault...</div>}>
+              <AgentVault notes={notes} folders={folders} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
+                if (!folders.some(f => f.id === draft.folderId)) return;
+                const id = crypto.randomUUID();
+                const safe = (v: string) => v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                setNotes(prev => [...prev, { id, parentId: draft.folderId, title: draft.title.trim().slice(0,200), content: '<div>'+safe(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+safe(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] }]);
+                setActiveNoteId(id); setViewMode('notes');
+              }} />
+            </Suspense>
           ) : viewMode === 'graph' ? (
             <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">Loading graph...</div>}>
               <GraphView notes={notes} onNoteSelect={(id) => { setActiveNoteId(id); setViewMode('notes'); }} />

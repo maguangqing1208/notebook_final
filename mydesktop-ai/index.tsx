@@ -3,6 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import type { WorkspaceState } from './App';
 import { AuthGate } from './components/AuthGate';
+import { PublicAgent } from './components/AgentVault';
 import { authService, type AppSession } from './services/authService';
 import { workspaceService } from './services/workspaceService';
 
@@ -168,8 +169,9 @@ if (!rootElement) {
 }
 
 const root = ReactDOM.createRoot(rootElement);
+const share = new URLSearchParams(window.location.search).get('mdshare');
 root.render(
   <React.StrictMode>
-    <AuthGate>{(session) => <WorkspaceShell session={session} />}</AuthGate>
+    {share ? <PublicAgent token={share} /> : <AuthGate>{(session) => <WorkspaceShell session={session} />}</AuthGate>}
   </React.StrictMode>
 );
