@@ -64,7 +64,7 @@ import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
 import { geminiService } from './services/geminiService';
 const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
 import BrandMark from './components/BrandMark';
-import WorkspaceDrawer, { workspaceItems } from './components/WorkspaceDrawer';
+import WorkspaceDrawer, { SlidingDrawer, workspaceItems, type WorkspaceModule } from './components/WorkspaceDrawer';
 import StorageUpgrade, { type StorageStatus, FREE_STORAGE_BYTES } from './components/StorageUpgrade';
 import { apiGet } from './services/apiClient';
 import { recognizeImage } from './services/imageRecognition';
@@ -1294,7 +1294,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
   const [activeNoteId, setActiveNoteId] = useState<string | null>(seededWorkspace.activeNoteId);
   const [viewMode, setViewMode] = useState<ViewMode>(seededWorkspace.viewMode);
-  const [aiWorkspaceModule, setAiWorkspaceModule] = useState<'home'|'knowledge'|'summary'|'assets'|'archives'>('home');
+  const [aiWorkspaceModule, setAiWorkspaceModule] = useState<WorkspaceModule>('knowledge');
   const [workspaceLinkRevision, setWorkspaceLinkRevision] = useState(0);
   useEffect(() => {
     const openWorkspaceLink = () => {
@@ -1765,6 +1765,34 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
       if (!options?.skipStorageCheck && !canStoreWorkspace(next)) return prev;
       return next;
     });
+  };
+
+  // Knowledge shelves use the same notebook/folder hierarchy, not a duplicate database.
+  const createKnowledgeNotebook = (name:string):string|null => {
+    const title=name.trim().slice(0,100);if(!title)return null;
+    const id='nb'+crypto.randomUUID();
+    const next=[...notebooks,{id,name:buildUniqueName(title,notebooks.map(n=>n.name),title),createdAt:Date.now()}];
+    if(!canStoreWorkspace(notes,folders,next,tasks))return null;
+    setNotebooks(next);return id;
+  };
+  const createKnowledgeCategory = (notebookId:string, parentId:string|null, name:string):string|null => {
+    const title=name.trim().slice(0,100);
+    if(!title||!notebooks.some(n=>n.id===notebookId)||(parentId&&!folders.some(f=>f.id===parentId&&f.notebookId===notebookId))) return null;
+    const id='f'+crypto.randomUUID();
+    const siblings=folders.filter(f=>f.notebookId===notebookId&&f.parentId===parentId).map(f=>f.name);
+    const next=[...folders,{id,notebookId,parentId,name:buildUniqueName(title,siblings,title),color:FOLDER_COLORS[folders.length%FOLDER_COLORS.length]}];
+    if(!canStoreWorkspace(notes,next,notebooks,tasks)) return null;
+    setFolders(next);setExpandedFolders(prev=>new Set([...prev,...(parentId?[parentId]:[]),id]));return id;
+  };
+  const updateKnowledgeMeta = (id:string, patch:{parentId?:string;tags?:string[]}):boolean => {
+    const note=notes.find(n=>n.id===id);if(!note)return false;
+    if(patch.parentId&&!folders.some(f=>f.id===patch.parentId))return false;
+    const parentId=patch.parentId||note.parentId;
+    const tags=patch.tags?Array.from(new Set(patch.tags.map(t=>t.trim().slice(0,60)).filter(Boolean))).slice(0,30):note.tags;
+    const title=parentId===note.parentId?note.title:buildUniqueName(note.title,notes.filter(n=>n.id!==id&&n.parentId===parentId).map(n=>n.title),t.newNote);
+    const next=notes.map(n=>n.id===id?{...n,parentId,tags,title,updatedAt:Date.now()}:n);
+    if(!canStoreWorkspace(next))return false;
+    setNotes(next);setExpandedFolders(prev=>new Set([...prev,parentId]));return true;
   };
 
   // Task Handlers
@@ -4472,6 +4500,65 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
           </div>
           <div className="flex-1 overflow-y-auto px-3 py-3 custom-scrollbar ath-sidebar-scroll">
             <WorkspaceDrawer zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={(mode)=>{setAiWorkspaceModule(mode);setViewMode('settings');if(window.innerWidth<768)setSidebarOpen(false);}}/>
+            <SlidingDrawer title="My Desktop" storeKey="athelenena-desktop-drawer" kind="desktop" zh={lang.startsWith('zh')}>
+          <div className="ath-drawer-nav">
+            <button
+              onClick={() => {
+                const target = notes.find((n) => n.type === 'text');
+                if (target) {
+                  setActiveNoteId(target.id);
+                  setViewMode('notes');
+                  if (window.innerWidth < 768) setSidebarOpen(false);
+                  return;
+                }
+                setViewMode('notes');
+                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'text');
+              }}
+              onDoubleClick={() => { sharedTreeProps.createNote(folders[0]?.id || 'f1', 'text'); if(window.innerWidth < 768) setSidebarOpen(false); }}
+              title="Double click to create text note"
+              className="ath-drawer-item" data-active={isTextNoteActive}
+            >
+              <FileText size={16} />
+              <span >{t.notes}</span>
+            </button>
+            <button
+              onClick={() => {
+                const target = notes.find((n) => n.type === 'mindmap');
+                if (target) {
+                  setActiveNoteId(target.id);
+                  setViewMode('notes');
+                  if (window.innerWidth < 768) setSidebarOpen(false);
+                  return;
+                }
+                setViewMode('notes');
+                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'mindmap');
+              }}
+              className="ath-drawer-item" data-active={isMindMapActive}
+            >
+              <Share2 size={16} />
+              <span >{t.mindmap}</span>
+            </button>
+            <button
+              onClick={() => {
+                const target = notes.find((n) => n.type === 'handwriting');
+                if (target) {
+                  setActiveNoteId(target.id);
+                  setViewMode('notes');
+                  if (window.innerWidth < 768) setSidebarOpen(false);
+                  return;
+                }
+                setViewMode('notes');
+                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'handwriting');
+              }}
+              className="ath-drawer-item" data-active={isHandwritingActive}
+            >
+              <PenTool size={16} />
+              <span >{t.handwriting}</span>
+            </button>
+            <button onClick={() => { setViewMode('timeline'); if(window.innerWidth < 768) setSidebarOpen(false); }} className="ath-drawer-item" data-active={viewMode === 'timeline'}><Calendar size={16} /><span >{t.timeline}</span></button>
+            <button type="button" className="ath-drawer-item" data-active={viewMode==='graph'} onClick={()=>{setViewMode('graph');if(window.innerWidth<768)setSidebarOpen(false);}}><Share2 size={16}/><span>{t.graph}</span></button>
+          </div>
+              <div className="ath-desktop-tree">
             {selectedNoteIds.size > 0 && (
               <div className="mx-2 mb-3 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-2 flex items-center justify-between">
                 <div className="text-[11px] text-slate-300 font-bold">{selectedNoteIds.size} {t.notes}</div>
@@ -4499,82 +4586,19 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                 <div key={nb.id} className="ath-notebook mb-6">
                   <div className="ath-notebook-title flex items-center justify-between px-3 mb-2 group">
                     <div className="flex items-center gap-2">
-                      <span className="text-slate-100 tracking-tight text-[13px] font-bold">{nb.name}</span>
+                      <span className="text-slate-100 tracking-tight text-[13px] font-bold">{notebooks.length===1&&nb.name.toLowerCase()==='my desktop'?(lang.startsWith('zh')?'笔记分类':'Notebook folders'):nb.name}</span>
                     </div>
                     <button onClick={() => sharedTreeProps.createFolder(nb.id, null)} className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-500 hover:text-indigo-400"><FolderPlus size={12} /></button>
                   </div>
-                  {nb.id === notebooks[0]?.id && (
-          <div className="ath-desktop-tools px-2 py-2 grid grid-cols-4 gap-1">
-            <button
-              onClick={() => {
-                const target = notes.find((n) => n.type === 'text');
-                if (target) {
-                  setActiveNoteId(target.id);
-                  setViewMode('notes');
-                  if (window.innerWidth < 768) setSidebarOpen(false);
-                  return;
-                }
-                setViewMode('notes');
-                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'text');
-              }}
-              onDoubleClick={() => { sharedTreeProps.createNote(folders[0]?.id || 'f1', 'text'); if(window.innerWidth < 768) setSidebarOpen(false); }}
-              title="Double click to create text note"
-              className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all ${isTextNoteActive ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/20' : 'text-slate-500 hover:bg-slate-800/50'}`}
-            >
-              <FileText size={18} />
-              <span className="text-[9px] font-bold">{t.notes}</span>
-            </button>
-            <button
-              onClick={() => {
-                const target = notes.find((n) => n.type === 'mindmap');
-                if (target) {
-                  setActiveNoteId(target.id);
-                  setViewMode('notes');
-                  if (window.innerWidth < 768) setSidebarOpen(false);
-                  return;
-                }
-                setViewMode('notes');
-                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'mindmap');
-              }}
-              className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all ${isMindMapActive ? 'bg-purple-600/20 text-purple-400 border border-purple-500/20' : 'text-slate-500 hover:bg-slate-800/50'}`}
-            >
-              <Share2 size={18} />
-              <span className="text-[9px] font-bold">{t.mindmap}</span>
-            </button>
-            <button
-              onClick={() => {
-                const target = notes.find((n) => n.type === 'handwriting');
-                if (target) {
-                  setActiveNoteId(target.id);
-                  setViewMode('notes');
-                  if (window.innerWidth < 768) setSidebarOpen(false);
-                  return;
-                }
-                setViewMode('notes');
-                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'handwriting');
-              }}
-              className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all ${isHandwritingActive ? 'bg-sky-600/20 text-sky-300 border border-sky-500/20' : 'text-slate-500 hover:bg-slate-800/50'}`}
-            >
-              <PenTool size={18} />
-              <span className="text-[9px] font-bold">{t.handwriting}</span>
-            </button>
-            <button onClick={() => { setViewMode('timeline'); if(window.innerWidth < 768) setSidebarOpen(false); }} className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all ${viewMode === 'timeline' ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/20' : 'text-slate-500 hover:bg-slate-800/50'}`}><Calendar size={18} /><span className="text-[9px] font-bold">{t.timeline}</span></button>
-          </div>
-                  )}
+
                   <div className="space-y-0.5">{rootFolders.map(folder => <TreeItem key={folder.id} folderId={folder.id} depth={0} notebookId={nb.id} {...sharedTreeProps} />)}</div>
                 </div>
               );
             })}
+              </div>
+            </SlidingDrawer>
           </div>
           <div className="border-t border-slate-900 p-3 bg-slate-950/90">
-            <button
-              onClick={() => { setViewMode('graph'); if(window.innerWidth < 768) setSidebarOpen(false); }}
-              className={`w-full mb-2 p-2 rounded-xl flex items-center justify-center gap-2 transition-all ${viewMode === 'graph' ? 'bg-purple-600/20 text-purple-400 border border-purple-500/20' : 'text-slate-500 hover:bg-slate-800/50 border border-slate-800/60'}`}
-            >
-              <Share2 size={14} />
-              <span className="text-[11px] font-bold">{t.graph}</span>
-            </button>
-
             {onSignOut && (
               <div className="mb-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-2 py-2">
                 <div className="px-1 text-[10px] text-slate-500 flex items-center justify-between gap-2">
@@ -4600,7 +4624,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
       <main className="ath-main flex-1 flex flex-col overflow-hidden relative w-full">
         <header className="ath-topbar no-print h-14 border-b border-slate-900 flex items-center justify-between px-4 md:px-6 bg-slate-950/90 backdrop-blur-xl z-[45]">
-          <div className="flex-1 min-w-0 pl-9 md:pl-0 ath-breadcrumb"><span>{viewMode==='settings'?t.aiWorkspace:viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
+          <div className="flex-1 min-w-0 pl-9 md:pl-0 ath-breadcrumb"><span>{viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===aiWorkspaceModule)?.label||t.aiWorkspace):viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
 
           <div className="flex items-center gap-2 pl-2 flex-shrink-0 bg-slate-950 shadow-[-10px_0_20px_#020617]">
             <div ref={searchRef} className="relative">
@@ -5006,44 +5030,17 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               <ProjectTimeline tasks={tasks} onAddTask={handleAddTask} onUpdateTask={handleUpdateTask} onDeleteTask={handleDeleteTask} onImportTasks={handleImportTasks} notes={notes} lang={lang} t={t} />
             </Suspense>
           ) : viewMode === 'settings' ? (
-            aiWorkspaceModule !== 'home' ? (
               <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{t.loading}</div>}>
-                <AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} onBack={() => setAiWorkspaceModule('home')} workspaceTitle={t.aiWorkspace} knowledgeTitle={t.aiWorkspacePersonalKb} summaryTitle={t.aiWorkspaceMagicSummary} notes={notes} folders={folders} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
+                <AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} knowledgeTitle={t.aiWorkspacePersonalKb} summaryTitle={t.aiWorkspaceMagicSummary} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
                   if (!folders.some(f => f.id === draft.folderId)) return false;
                   const id = crypto.randomUUID();
                   const note: Note = { id, parentId: draft.folderId, title: buildUniqueName(draft.title.trim().slice(0,200), notes.filter(n => n.parentId === draft.folderId).map(n => n.title), t.newNote), content: '<div>'+escapeHtml(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+escapeHtml(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] };
                   const nextNotes = [note, ...notes];
                   if (!canStoreWorkspace(nextNotes)) return false;
                   setNotes(nextNotes); setExpandedFolders(prev => new Set([...prev, draft.folderId]));
-                  setActiveNoteId(id); setViewMode('notes'); return true;
+                  setActiveNoteId(id); return id;
                 }} />
               </Suspense>
-            ) : (
-            <div className="h-full overflow-y-auto p-5 md:p-9 ath-home">
-              <div className="max-w-5xl mx-auto space-y-7">
-                <section className="ath-home-hero">
-                 <div className="min-w-0">
-                   <h2 className="ath-home-title">{t.aiWorkspace}</h2>
-                   <p>{lang.startsWith('zh')?'管理你的知识、Bot 与 Agent，以及本地资料。':'Manage your knowledge, Bots, Agents and local files.'}</p>
-                 </div>
-                 <BrandMark size={84}/>
-                </section>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 ath-home-grid">
-                 {workspaceItems(lang.startsWith('zh')).map(({mode,label,description,icon:Icon})=>
-                  <button key={mode} type="button" onClick={()=>setAiWorkspaceModule(mode)} className="ath-module-card">
-                   <span className="ath-module-icon" data-mode={mode}><Icon size={23}/></span>
-                   <span className="ath-module-info"><strong>{label}</strong><span>{description}</span></span>
-                   <ChevronRight size={18} className="ath-module-arrow"/>
-                  </button>)}
-                </div>
-                <section className="ath-home-recent">
-                 <h3>{lang.startsWith('zh')?'最近笔记':'Recent notes'}</h3>
-                 {[...notes].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5).map(note=><button type="button" className="ath-recent-row" key={note.id} onClick={()=>{setActiveNoteId(note.id);setViewMode('notes')}}><FileText size={16}/><span>{note.title}</span><ChevronRight size={15}/></button>)}
-                 {!notes.length&&<p>{lang.startsWith('zh')?'尚无笔记':'No notes yet'}</p>}
-                </section>
-              </div>
-            </div>
-            )
           ) : <div className="h-full flex items-center justify-center text-slate-800"><Book size={120} className="opacity-10 animate-pulse" /></div>}
         </div>
       </main>

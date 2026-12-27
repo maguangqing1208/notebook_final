@@ -1,34 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" role="img" aria-label="athelenena robot">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="athelenena purple robot">
  <defs>
-  <linearGradient id="ceramic" x1="0" y1="0" x2=".88" y2="1"><stop stop-color="#fff"/><stop offset=".42" stop-color="#f4f5fa"/><stop offset=".76" stop-color="#c7cddc"/><stop offset="1" stop-color="#969fb5"/></linearGradient>
-  <linearGradient id="rim" x1=".12" y1="0" x2=".88" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#c2c8d6"/><stop offset="1" stop-color="#707a91"/></linearGradient>
-  <linearGradient id="glass" x1=".1" y1="0" x2=".8" y2="1"><stop stop-color="#343d50"/><stop offset=".25" stop-color="#181f2b"/><stop offset=".82" stop-color="#080c13"/><stop offset="1" stop-color="#252f42"/></linearGradient>
-  <radialGradient id="eye"><stop stop-color="#fff"/><stop offset=".65" stop-color="#f2f8ff"/><stop offset="1" stop-color="#bed4ff"/></radialGradient>
-  <linearGradient id="joint" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a8b4cc"/><stop offset=".55" stop-color="#657185"/><stop offset="1" stop-color="#353e50"/></linearGradient>
+  <linearGradient id="body" x1=".15" y1=".08" x2=".91" y2=".95">
+   <stop stop-color="#a477ff"/><stop offset=".38" stop-color="#9361f7"/><stop offset="1" stop-color="#7547df"/>
+  </linearGradient>
+  <radialGradient id="shine" cx=".26" cy=".16" r=".78">
+   <stop stop-color="#d5bbff" stop-opacity=".38"/><stop offset=".65" stop-color="#ac8aff" stop-opacity=".04"/><stop offset="1" stop-color="#552bbc" stop-opacity=".16"/>
+  </radialGradient>
  </defs>
- <defs><radialGradient id="sky" cx=".7" cy=".18" r=".9"><stop stop-color="#786b9e"/><stop offset=".48" stop-color="#30354c"/><stop offset="1" stop-color="#131b29"/></radialGradient></defs>
- <rect width="144" height="144" rx="34" fill="url(#sky)"/>
- <path d="M10 112Q65 30 136 14" stroke="#bec9eb" opacity=".13" fill="none"/>
- <circle cx="19" cy="26" r="1.7" fill="#e5eafe"/><circle cx="120" cy="24" r="1.1" fill="#fff"/><circle cx="127" cy="109" r="1.5" fill="#b5bcf4"/><circle cx="17" cy="100" r="1.1" fill="#e8dcff"/>
- <!-- Rounded five-point A chassis, with a ceramic shell and a recessed black optical face. -->
- <path d="M72 10C79 10 82 15 85 24L96 43 122 47Q135 49 132 61Q131 66 126 70L108 84 112 112Q114 124 103 121L87 114 72 96 57 114 41 121Q30 124 32 112L36 84 18 70Q13 66 12 61Q9 49 22 47L48 43 59 24C62 15 65 10 72 10Z" fill="#152031" opacity=".24" transform="translate(0 4)"/>
- <path d="M72 10C79 10 82 15 85 24L96 43 122 47Q135 49 132 61Q131 66 126 70L108 84 112 112Q114 124 103 121L87 114 72 96 57 114 41 121Q30 124 32 112L36 84 18 70Q13 66 12 61Q9 49 22 47L48 43 59 24C62 15 65 10 72 10Z" fill="url(#ceramic)" stroke="url(#rim)" stroke-width="2.3" stroke-linejoin="round"/>
- <!-- A-shaped negative space and thin mechanical seams. -->
- <path d="M72 22Q74 22 76 26L83 43H61L68 26Q70 22 72 22Z" fill="#252e40" stroke="#f8fafc" stroke-width="1.4"/>
- <path d="M29 53L43 51M101 51L115 53M41 91L38 110M103 91L106 110" stroke="#8d97a9" stroke-width="2" stroke-linecap="round" opacity=".72"/>
- <path d="M43 100L57 95M101 100L87 95" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".85"/>
- <!-- Optical mask. -->
- <rect x="35.5" y="45.5" width="73" height="48" rx="24" fill="#69768d" stroke="#fff" stroke-width="2.4"/>
- <rect x="39" y="49" width="66" height="41" rx="20.5" fill="url(#glass)" stroke="#232d3c" stroke-width="1.4"/>
- <path d="M47 57Q58 51 72 52Q87 51 97 57" fill="none" stroke="#c6d6e8" stroke-opacity=".23" stroke-width="1.8" stroke-linecap="round"/>
- <!-- Compact white round eyes, not a stylized logo copied from another bot. -->
- <circle cx="58.5" cy="68.5" r="8" fill="#c7dcff" opacity=".17"/>
- <circle cx="85.5" cy="68.5" r="8" fill="#c7dcff" opacity=".17"/>
- <circle cx="58.5" cy="68.5" r="6.2" fill="url(#eye)"/>
- <circle cx="85.5" cy="68.5" r="6.2" fill="url(#eye)"/>
- <path d="M68 82 Q72 84 76 82" stroke="#aab5cc" stroke-width="1.6" fill="none" stroke-linecap="round"/>
- <!-- Two integrated actuator ports. -->
- <path d="M24 56Q25 51 30 51L35 51 32 72 27 68Q23 64 24 56Z" fill="url(#joint)"/>
- <path d="M120 56Q119 51 114 51L109 51 112 72 117 68Q121 64 120 56Z" fill="url(#joint)"/>
- <path d="M26 56L30 56M118 56L114 56" stroke="#d9e3fa" stroke-width="1.3" stroke-linecap="round"/>
+ <circle cx="64" cy="64" r="55" fill="url(#body)"/>
+ <circle cx="64" cy="64" r="55" fill="url(#shine)"/>
+ <path d="M27 35C39 18 56 13 74 15" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>
+ <g transform="rotate(-30 70 50)" fill="#fff" stroke="#fff" stroke-width=".3">
+  <rect x="56" y="33" width="12" height="28" rx="6"/>
+  <rect x="82" y="30" width="10" height="23" rx="5"/>
+ </g>
 </svg>

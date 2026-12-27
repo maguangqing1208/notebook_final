@@ -116,7 +116,9 @@ export async function handleRegistry(request,env,h){
   const question=text(b.question,'question',1000,true);
   const folders=b.folder_id?new Set([text(b.folder_id,'folder',200)]):null;
   if(folders){let changed=true;while(changed){changed=false;for(const f of workspace.folders||[])if(folders.has(f.parentId)&&!folders.has(f.id)){folders.add(f.id);changed=true;}}}
-  const sources=retrieve(workspace.notes||[],question,folders);
+  const selected=b.note_ids===undefined?null:new Set(list(b.note_ids,'note IDs',10000));
+  const candidates=(workspace.notes||[]).filter(n=>!selected||selected.has(n.id));
+  const sources=retrieve(candidates,question,folders);
   if(b.ask!==true)return json(200,{sources});
   if(b.consent!==true)throw bad('Explicit consent required to send retrieved excerpts to model');
   if(!sources.length)return json(200,{sources,answer:'No relevant notes found.'});

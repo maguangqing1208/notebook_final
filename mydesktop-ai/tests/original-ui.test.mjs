@@ -11,7 +11,12 @@ test('original AI Workspace contains V2 modules without a separate vault or reco
  assert.doesNotMatch(app,/setViewMode\('vault'\)/);
  assert.doesNotMatch(vault,/RecognitionPanel|识别接口/);
  assert.doesNotMatch(app,/aiWorkspaceUnlocked/);
- assert.match(app,/aiWorkspaceModule !== 'home'/);
+ assert.doesNotMatch(app,/aiWorkspaceModule !== 'home'|ath-home-hero|ath-module-card/);
+ assert.match(app,/<SlidingDrawer title="My Desktop"/);
+ assert.match(app,/onCreateCategory=\{createKnowledgeCategory\}/);
+ assert.match(vault,/note_ids:visibleNotes.map/);
+ const library=load('components/KnowledgeLibrary.tsx');
+ for(const term of ['新建书柜','新建子分类','包含所有子分类','标签筛选','反向链接','关联 Bot / Agent'])assert.ok(library.includes(term));
  assert.match(app,/空间超过30M/);
  assert.ok(app.indexOf('<WorkspaceDrawer')<app.indexOf('{notebooks.map(nb'));
  assert.match(drawer,/aria-expanded=/);
@@ -54,3 +59,14 @@ test('summary only sends selected owner-scoped synced note after consent',async(
 });
 
 test('local summary requires explicit consent and does not query or save the workspace',async()=>{let sent='';const helpers={json:(status,data)=>({status,data}),getAnon:()=>({}),requireUser:async()=>({user:{id:'owner-a'},token:'test'}),getUserClient:()=>({from(){throw Error('Unexpected workspace access')}}),ai:()=>({models:{generateContent:async({contents})=>{sent=contents;return {text:'summary'}}}}),model:()=> 'test-model'};const req=b=>new Request('https://test.invalid/api/registry/search',{method:'POST',body:JSON.stringify(b)});await assert.rejects(handleRegistry(req({summary:true,ask:true,local_text:'local content'}),{},helpers),/consent/);const res=await handleRegistry(req({summary:true,ask:true,consent:true,local_text:'local content',local_title:'test.txt'}),{},helpers);assert.equal(res.status,200);assert.deepEqual(res.data.sources,[]);assert.match(sent,/local content/);});
+
+test('filtered knowledge retrieval never searches notes outside the explicit owner scope',async()=>{
+ const notes=[{id:'note-a',parentId:'folder-a',title:'A',content:'keyword selected material'},{id:'note-b',parentId:'folder-b',title:'B',content:'keyword other private material'}];
+ const db={from(table){assert.equal(table,'workspaces');return {select(){return this},eq(k,v){assert.equal(k,'user_id');assert.equal(v,'owner-a');return this},async maybeSingle(){return {data:{data:{notes}}}}}}};
+ let sent='';
+ const helpers={json:(status,data)=>({status,data}),getAnon:()=>({}),requireUser:async()=>({user:{id:'owner-a'},token:'test'}),getUserClient:()=>db,ai:()=>({models:{generateContent:async({contents})=>{sent=contents;return {text:'answer'}}}}),model:()=> 'test-model'};
+ const req=b=>new Request('https://test.invalid/api/registry/search',{method:'POST',body:JSON.stringify({question:'keyword',...b})});
+ const res=await handleRegistry(req({note_ids:['note-a','not-owned'],ask:true,consent:true}),{},helpers);
+ assert.deepEqual(res.data.sources.map(s=>s.note_id),['note-a']);assert.match(sent,/selected material/);assert.doesNotMatch(sent,/other private material/);
+ const empty=await handleRegistry(req({note_ids:[]}),{},helpers);assert.deepEqual(empty.data.sources,[]);
+});
