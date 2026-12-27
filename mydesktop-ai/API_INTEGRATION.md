@@ -37,7 +37,24 @@ Max media 8 MB, text 180,000 characters. Validate type/base64 and size before pr
 
 The OCR Worker path, WASM core path and language resource path are configurable public asset URLs via VITE_OCR_WORKER_PATH, VITE_OCR_CORE_PATH, VITE_OCR_LANG_PATH. Keep versions compatible; the initial worker creation failure is retryable. Default Tesseract resource loading is retained if these values are empty. Browser OCR is not guaranteed to succeed on handwriting or mathematical notation.
 
-New Recognition panel offers test of local image OCR, authenticated cloud handwriting/audio/PDF/text, and optional small connection probe. PDF AI extraction is review-required, not deterministic OCR and may produce errors. The existing notebook editor, handwriting canvas, voice feature, and math formatting use the unified authenticated client. No billing endpoints were changed.
+## Existing UI → service mapping (not a separate recognition screen)
+
+| Original interaction | Actual integration | Output |
+|---|---|---|
+| Handwriting canvas wand; editor handwriting overlay | shared recognizeImage local Tesseract, fallback to authenticated /api/ai/ocr-handwriting | existing onOCR callback |
+| Photo/camera OCR button | same recognizeImage | existing photo transcription panel; confidence only for local OCR, no invented AI accuracy |
+| Audio widget transcribe; recorded voice memo | /api/ai/transcribe-audio | existing editable transcript |
+| Handwritten formula | shared OCR then /api/ai/convert-to-latex | existing math input field |
+| Markdown preview | existing deterministic local conversion; optional AI refine action /api/ai/refine-markdown with confirmation | existing preview, no original-note mutation |
+| LaTeX note preview | existing deterministic local conversion | existing downloadable preview |
+| Timeline (existing module) | optional note selection, /api/ai/generate-timeline, date-validated preview, confirm | existing calendar records, no automatic task creation |
+| PDF attachment in text editor | optional Extract text on a freshly attached PDF, consent, /api/ai/ocr-document | adds editable extracted text beside original attachment; existing temporary blob URLs require reattachment after reload |
+| AI Workspace → Personal Knowledge Base | note associations, capture, search /api/registry/* | existing folders, notes and graph |
+| AI Workspace → Magic Summary Assistant | selected synced note, consent, /api/registry/search summary mode | summary and link to original note |
+| AI Workspace → Bot / Agent | /api/registry/assets and public manifest routes | versioned configuration, share/install links |
+| AI Workspace → Compressed archives | /api/registry/archives | GZIP storage and retrieval |
+
+Local OCR model fallback is invoked only by the original OCR interaction. If cloud fallback fails and local text exists, preserve the local text; AI output does not carry a calibrated confidence. PDF and summary AI extraction is review-required. AI probe remains an authenticated explicit diagnostic endpoint for administrators/testers, not a separate user-facing list. Original billing controls are unchanged; the original localStorage-only lock is **not** a server entitlement check. Resolve this limitation before production.
 
 ## V2 parity and testing
 
@@ -48,4 +65,4 @@ node --test tests/registry.test.mjs tests/recognition.test.mjs
 npm run build
 ```
 
-Current tests use mock provider responses; no real provider call or live database migration is performed. Use the Recognition panel for explicit live tests in the staging environment. Secrets are never required for the stand-alone demo.
+Current tests use mock provider responses; no real provider call or live database migration is performed. Exercise each original UI button in the staging environment; use the authenticated probe endpoint only for explicit provider diagnostics. Secrets are never required for the stand-alone demo.

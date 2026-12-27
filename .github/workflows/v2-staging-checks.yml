@@ -23,3 +23,8 @@ jobs:
       - run: npm ci
       - run: node --test tests/*.test.mjs
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mydesktop-v2-original-ui-build
+          path: mydesktop-ai/dist
+          retention-days: 7

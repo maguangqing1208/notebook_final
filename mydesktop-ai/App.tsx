@@ -63,7 +63,7 @@ import { HandwritingCanvas, HandwritingCanvasRef } from './components/Handwritin
 import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
 import { geminiService } from './services/geminiService';
 const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
-import { tesseractService } from './services/tesseractService';
+import { recognizeImage } from './services/imageRecognition';
 
 const GraphView = lazy(() => import('./components/GraphView').then((m) => ({ default: m.GraphView })));
 const ProjectTimeline = lazy(() => import('./components/ProjectTimeline').then((m) => ({ default: m.ProjectTimeline })));
@@ -800,7 +800,7 @@ const hydrateWorkspace = (workspace?: Partial<WorkspaceState> | null): Workspace
     notes: workspace?.notes?.length ? workspace.notes : seed.notes,
     tasks: workspace?.tasks ?? seed.tasks,
     activeNoteId: workspace?.activeNoteId ?? seed.activeNoteId,
-    viewMode: workspace?.viewMode ?? seed.viewMode,
+    viewMode: workspace?.viewMode === 'vault' ? 'settings' : workspace?.viewMode ?? seed.viewMode,
     lang: workspace?.lang ?? seed.lang,
   };
 };
@@ -1291,7 +1291,21 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
   const [activeNoteId, setActiveNoteId] = useState<string | null>(seededWorkspace.activeNoteId);
   const [viewMode, setViewMode] = useState<ViewMode>(seededWorkspace.viewMode);
-  useEffect(() => { if (/^#md(clip|agent|import)=/.test(window.location.hash)) setViewMode('vault'); }, []);
+  const [aiWorkspaceModule, setAiWorkspaceModule] = useState<'home'|'knowledge'|'summary'|'assets'|'archives'>('home');
+  const [workspaceLinkRevision, setWorkspaceLinkRevision] = useState(0);
+  useEffect(() => {
+    const openWorkspaceLink = () => {
+      const hash = window.location.hash;
+      if (!/^#md(clip|agent|import)=/.test(hash)) return;
+      setAiWorkspaceModule(hash.startsWith('#mdclip=') ? 'knowledge' : 'assets');
+      setWorkspaceLinkRevision(n => n + 1);
+      setViewMode('settings');
+      if (window.innerWidth < 768) setSidebarOpen(false);
+    };
+    openWorkspaceLink();
+    window.addEventListener('hashchange', openWorkspaceLink);
+    return () => window.removeEventListener('hashchange', openWorkspaceLink);
+  }, []);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const lastMobileRef = useRef<boolean>(window.innerWidth < 768);
@@ -1768,6 +1782,11 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const nextTasks = [...tasks, task];
     if (!canStoreWorkspace(notes, folders, notebooks, nextTasks)) return;
     setTasks(nextTasks);
+  };
+  const handleImportTasks = (generated: ProjectTask[]) => {
+    const nextTasks = [...tasks, ...generated];
+    if (!canStoreWorkspace(notes, folders, notebooks, nextTasks)) return false;
+    setTasks(nextTasks); return true;
   };
   const handleUpdateTask = (updatedTask: ProjectTask) => {
     const nextTasks = tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
@@ -2579,28 +2598,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     photoWidget.setAttribute('data-photo-ocr-running', '1');
     if (badge) badge.textContent = t.photoOcrRunning;
     try {
-      const { text, confidence } = await tesseractService.recognizeWithConfidence(src, lang);
-      let finalText = text || '';
-      let finalConfidence = confidence;
-
-      const denseLen = finalText.replace(/\s+/g, '').length;
-      const lowConfidence = !Number.isFinite(finalConfidence) || finalConfidence < 66;
-      const lowSignal = denseLen < 4;
-      if (!finalText.trim() || lowConfidence || lowSignal) {
-        try {
-          const aiText = (await geminiService.ocrHandwriting(src)).trim();
-          if (aiText) {
-            finalText = aiText;
-            const aiDenseLen = aiText.replace(/\s+/g, '').length;
-            const aiConfidenceFloor = aiDenseLen >= 20 ? 94 : aiDenseLen >= 10 ? 90 : 86;
-            finalConfidence = Math.max(aiConfidenceFloor, Number.isFinite(finalConfidence) ? finalConfidence : 0);
-          }
-        } catch (fallbackError) {
-          console.warn('Photo OCR AI fallback unavailable', fallbackError);
-        }
-      }
-
-      syncPhotoWidgetOcr(photoWidget, finalText, finalConfidence);
+      const result = await recognizeImage(src, lang);
+      syncPhotoWidgetOcr(photoWidget, result.text, result.confidence);
       handleInput();
     } catch (error) {
       console.error('Photo OCR failed', error);
@@ -2811,8 +2810,40 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
      }
   };
 
+  const handlePdfWidgetExtract = async (button: HTMLButtonElement) => {
+    const widget = button.closest('.media-item');
+    const url = widget?.querySelector('.file-chip')?.getAttribute('data-url') || '';
+    if (!url.startsWith('blob:')) { window.alert(lang.startsWith('zh') ? '请重新添加本地 PDF 后识别。' : 'Reattach the local PDF before extracting.'); return; }
+    if (!window.confirm(lang.startsWith('zh') ? '将此 PDF 发送到配置的 AI 服务进行提取？原附件不变，识别文本会添加到当前笔记中供核对。' : 'Send this PDF to the configured AI service? The attachment stays unchanged and the extracted text is added for review.')) return;
+    button.disabled = true;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw Error('Reattach the PDF before extracting');
+      const blob = await response.blob();
+      if (!blob.size || blob.size > 8000000) throw Error('PDF must be 8 MB or smaller');
+      const data = await new Promise<string>((resolve,reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(Error('Could not read PDF'));
+        reader.readAsDataURL(new Blob([blob],{type:'application/pdf'}));
+      });
+      const result = await geminiService.extractDocument(data);
+      // Do not insert a late result into a different note or deleted attachment.
+      if (!widget || !editorRef.current?.contains(widget)) return;
+      if (!result.trim()) throw Error('No text extracted');
+      const paragraph = document.createElement('div');
+      paragraph.textContent = result;
+      paragraph.style.whiteSpace='pre-wrap';
+      widget.insertAdjacentElement('afterend',paragraph);
+      handleInput();
+    } catch (error) { window.alert(error instanceof Error ? error.message : String(error)); }
+    finally { button.disabled = false; }
+  };
+
   const handleEditorClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
+    const pdfExtract = target.closest<HTMLButtonElement>('button[data-media-action="extract-pdf"]');
+    if (pdfExtract) { e.preventDefault(); e.stopPropagation(); void handlePdfWidgetExtract(pdfExtract); return; }
 
     const deleteButton = target.closest('[data-media-action="delete"]') as HTMLElement | null;
     if (deleteButton) {
@@ -3096,7 +3127,9 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     }
     const url = URL.createObjectURL(file);
     const safeName = escapeHtml(file.name);
-    const html = `&nbsp;<span class="media-item relative inline-flex items-center mr-2 my-1" contenteditable="false"><span class="file-chip inline-flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg cursor-pointer select-none" data-url="${url}" data-name="${safeName}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-400"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg><span class="text-xs font-medium text-slate-200">${safeName}</span></span><button type="button" data-media-action="delete" class="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full border border-red-500/50 bg-red-500/20 text-red-300 hover:bg-red-500/35 text-[12px] leading-none">×</button></span>&nbsp;`;
+    const pdfAction = /\.pdf$/i.test(file.name) || file.type === 'application/pdf'
+      ? '<button type="button" data-media-action="extract-pdf" class="ml-1 px-2 py-1 rounded border border-slate-700 text-xs text-cyan-300">'+(lang.startsWith('zh')?'提取文字':'Extract text')+'</button>' : '';
+    const html = `&nbsp;<span class="media-item relative inline-flex items-center mr-2 my-1" contenteditable="false"><span class="file-chip inline-flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg cursor-pointer select-none" data-url="${url}" data-name="${safeName}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-400"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg><span class="text-xs font-medium text-slate-200">${safeName}</span></span>${pdfAction}<button type="button" data-media-action="delete" class="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full border border-red-500/50 bg-red-500/20 text-red-300 hover:bg-red-500/35 text-[12px] leading-none">×</button></span>&nbsp;`;
     if (editorRef.current) {
         document.execCommand('insertHTML', false, html);
         handleInput();
@@ -3677,6 +3710,15 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
       } finally {
         setIsProcessing(false);
       }
+  };
+
+  const handleRefineMarkdown = async () => {
+    if (!previewContent.trim() || previewType !== 'markdown') return;
+    if (!window.confirm(lang.startsWith('zh') ? '将当前 Markdown 预览发送到已配置的 AI 服务进行润色？原笔记不会被修改。' : 'Send this Markdown preview to the configured AI service? The original note will not change.')) return;
+    setIsProcessing(true);
+    try { setPreviewContent(await geminiService.refineMarkdown(previewContent)); }
+    catch (error) { window.alert(error instanceof Error ? error.message : String(error)); }
+    finally { setIsProcessing(false); }
   };
 
   const handleLatexClick = async () => {
@@ -4532,11 +4574,6 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             })}
           </div>
           <div className="border-t border-slate-900 p-3 bg-slate-950/90">
-            <button type="button"
-              onClick={() => { setViewMode('vault'); if(window.innerWidth < 768) setSidebarOpen(false); }}
-              className={`w-full mb-2 p-2 rounded-xl flex items-center justify-center gap-2 transition-all ${viewMode === 'vault' ? 'bg-indigo-600/20 text-cyan-300 border border-indigo-500/30' : 'text-slate-400 border border-slate-800/60'}`}>
-              <Book size={14} /><span className="text-[11px] font-bold">{lang === 'zh-CN' || lang === 'zh-TW' ? 'AI 资产与知识库' : 'AI Assets & Vault'}</span>
-            </button>
             <button
               onClick={() => { setViewMode('graph'); if(window.innerWidth < 768) setSidebarOpen(false); }}
               className={`w-full mb-2 p-2 rounded-xl flex items-center justify-center gap-2 transition-all ${viewMode === 'graph' ? 'bg-purple-600/20 text-purple-400 border border-purple-500/20' : 'text-slate-500 hover:bg-slate-800/50 border border-slate-800/60'}`}
@@ -4545,7 +4582,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               <span className="text-[11px] font-bold">{t.graph}</span>
             </button>
             <button
-              onClick={() => { setViewMode('settings'); if(window.innerWidth < 768) setSidebarOpen(false); }}
+              onClick={() => { setAiWorkspaceModule('home'); setViewMode('settings'); if(window.innerWidth < 768) setSidebarOpen(false); }}
               className={`w-full mb-2 p-2 rounded-xl flex items-center justify-center gap-2 transition-all ${viewMode === 'settings' ? 'bg-cyan-600/20 text-cyan-300 border border-cyan-500/20' : 'text-slate-500 hover:bg-slate-800/50 border border-slate-800/60'}`}
             >
               <Settings2 size={14} />
@@ -4904,7 +4941,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                              <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">{t.formatFile} ({previewType === 'markdown' ? 'Markdown' : 'LaTeX'})</span>
                              <div className="flex items-center gap-2">
                                 <button onClick={() => setIsSplitView(false)} className="md:hidden text-slate-500"><X size={14}/></button>
-                                <button onClick={handlePreviewDownload} className="flex items-center gap-1 text-[10px] text-green-400 font-bold hover:text-green-300">
+                                {previewType === 'markdown' && <button type="button" onClick={() => void handleRefineMarkdown()} className="text-[10px] text-indigo-300 font-bold hover:text-white">{lang.startsWith('zh') ? 'AI 润色' : 'AI refine'}</button>}
+                                 <button onClick={handlePreviewDownload} className="flex items-center gap-1 text-[10px] text-green-400 font-bold hover:text-green-300">
                                     <Download size={12} /> {t.download} {previewType === 'markdown' ? '.md' : '.tex'}
                                 </button>
                              </div>
@@ -4971,25 +5009,28 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                 )}
               </div>
             </div>
-          ) : viewMode === 'vault' ? (
-            <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">Loading vault...</div>}>
-              <AgentVault notes={notes} folders={folders} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
-                if (!folders.some(f => f.id === draft.folderId)) return;
-                const id = crypto.randomUUID();
-                const safe = (v: string) => v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-                setNotes(prev => [...prev, { id, parentId: draft.folderId, title: draft.title.trim().slice(0,200), content: '<div>'+safe(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+safe(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] }]);
-                setActiveNoteId(id); setViewMode('notes');
-              }} />
-            </Suspense>
           ) : viewMode === 'graph' ? (
             <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">Loading graph...</div>}>
               <GraphView notes={notes} onNoteSelect={(id) => { setActiveNoteId(id); setViewMode('notes'); }} />
             </Suspense>
           ) : viewMode === 'timeline' ? (
             <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">Loading timeline...</div>}>
-              <ProjectTimeline tasks={tasks} onAddTask={handleAddTask} onUpdateTask={handleUpdateTask} onDeleteTask={handleDeleteTask} t={t} />
+              <ProjectTimeline tasks={tasks} onAddTask={handleAddTask} onUpdateTask={handleUpdateTask} onDeleteTask={handleDeleteTask} onImportTasks={handleImportTasks} notes={notes} lang={lang} t={t} />
             </Suspense>
           ) : viewMode === 'settings' ? (
+            aiWorkspaceUnlocked && aiWorkspaceModule !== 'home' ? (
+              <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{t.loading}</div>}>
+                <AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} onBack={() => setAiWorkspaceModule('home')} workspaceTitle={t.aiWorkspace} knowledgeTitle={t.aiWorkspacePersonalKb} summaryTitle={t.aiWorkspaceMagicSummary} notes={notes} folders={folders} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
+                  if (!folders.some(f => f.id === draft.folderId)) return false;
+                  const id = crypto.randomUUID();
+                  const note: Note = { id, parentId: draft.folderId, title: buildUniqueName(draft.title.trim().slice(0,200), notes.filter(n => n.parentId === draft.folderId).map(n => n.title), t.newNote), content: '<div>'+escapeHtml(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+escapeHtml(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] };
+                  const nextNotes = [note, ...notes];
+                  if (!canStoreWorkspace(nextNotes)) return false;
+                  setNotes(nextNotes); setExpandedFolders(prev => new Set([...prev, draft.folderId]));
+                  setActiveNoteId(id); setViewMode('notes'); return true;
+                }} />
+              </Suspense>
+            ) : (
             <div className="h-full overflow-y-auto p-5 md:p-8">
               <div className="max-w-4xl mx-auto space-y-4">
                 <button
@@ -5011,6 +5052,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                   <button
                     type="button"
                     disabled={!aiWorkspaceUnlocked}
+                    onClick={() => setAiWorkspaceModule('knowledge')}
                     className={`text-left rounded-2xl border p-5 transition-colors ${
                       aiWorkspaceUnlocked
                         ? 'border-cyan-500/40 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/20'
@@ -5022,6 +5064,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                   <button
                     type="button"
                     disabled={!aiWorkspaceUnlocked}
+                    onClick={() => setAiWorkspaceModule('summary')}
                     className={`text-left rounded-2xl border p-5 transition-colors ${
                       aiWorkspaceUnlocked
                         ? 'border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-100 hover:bg-fuchsia-500/20'
@@ -5030,20 +5073,22 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                   >
                     <div className={`text-base font-black ${aiWorkspaceUnlocked ? 'text-fuchsia-100' : 'text-slate-600'}`}>{t.aiWorkspaceMagicSummary}</div>
                   </button>
-                  <button
-                    type="button"
-                    disabled={!aiWorkspaceUnlocked}
-                    className={`text-left rounded-2xl border p-5 transition-colors ${
-                      aiWorkspaceUnlocked
-                        ? 'border-violet-500/40 bg-violet-500/10 text-violet-100 hover:bg-violet-500/20'
-                        : 'border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed'
-                    }`}
-                  >
-                    <div className={`text-base font-black ${aiWorkspaceUnlocked ? 'text-violet-100' : 'text-slate-600'}`}>{t.aiWorkspaceCollab}</div>
+                  <button type="button" disabled className="text-left rounded-2xl border p-5 border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed">
+                    <div className="text-base font-black text-slate-600">{t.aiWorkspaceCollab}</div>
+                    <div className="text-xs mt-1">{lang.startsWith('zh') ? '待开发' : 'Coming later'}</div>
+                  </button>
+                  <button type="button" disabled={!aiWorkspaceUnlocked} onClick={() => setAiWorkspaceModule('assets')}
+                    className={`text-left rounded-2xl border p-5 transition-colors ${aiWorkspaceUnlocked ? 'border-indigo-500/40 bg-indigo-500/10 text-indigo-100 hover:bg-indigo-500/20' : 'border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed'}`}>
+                    <div className="text-base font-black">Bot / Agent</div>
+                  </button>
+                  <button type="button" disabled={!aiWorkspaceUnlocked} onClick={() => setAiWorkspaceModule('archives')}
+                    className={`text-left rounded-2xl border p-5 transition-colors ${aiWorkspaceUnlocked ? 'border-teal-500/40 bg-teal-500/10 text-teal-100 hover:bg-teal-500/20' : 'border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed'}`}>
+                    <div className="text-base font-black">{lang.startsWith('zh') ? '压缩资料归档' : 'Compressed archives'}</div>
                   </button>
                 </div>
               </div>
             </div>
+            )
           ) : <div className="h-full flex items-center justify-center text-slate-800"><Book size={120} className="opacity-10 animate-pulse" /></div>}
         </div>
       </main>

@@ -1,7 +1,6 @@
 ﻿import React, { useRef, useState, useEffect, useImperativeHandle, forwardRef } from 'react';
 import { Eraser, Pencil, Trash2, Wand2, Minus, Plus, Undo, Redo, Highlighter, X, Shapes } from 'lucide-react';
-import { tesseractService } from '../services/tesseractService';
-import { geminiService } from '../services/geminiService';
+import { recognizeImage } from '../services/imageRecognition';
 
 export interface HandwritingCanvasRef {
   getImage: () => string;
@@ -1162,31 +1161,8 @@ export const HandwritingCanvas = forwardRef<HandwritingCanvasRef, HandwritingCan
                     setLoading(true);
                     try {
                       const src = canvasRef.current.toDataURL();
-                      const { text, confidence } = await tesseractService.recognizeWithConfidence(src, uiLang);
-                      let finalText = text || '';
-                      let finalConfidence = confidence;
-
-                      const denseLen = finalText.replace(/\s+/g, '').length;
-                      const lowConfidence = !Number.isFinite(finalConfidence) || finalConfidence < 66;
-                      const lowSignal = denseLen < 4;
-                      if (!finalText.trim() || lowConfidence || lowSignal) {
-                        try {
-                          const aiText = (await geminiService.ocrHandwriting(src)).trim();
-                          if (aiText) {
-                            finalText = aiText;
-                            const aiDenseLen = aiText.replace(/\s+/g, '').length;
-                            const aiConfidenceFloor = aiDenseLen >= 20 ? 94 : aiDenseLen >= 10 ? 90 : 86;
-                            finalConfidence = Math.max(
-                              aiConfidenceFloor,
-                              Number.isFinite(finalConfidence) ? finalConfidence : 0
-                            );
-                          }
-                        } catch (fallbackError) {
-                          console.warn('Handwriting OCR AI fallback unavailable', fallbackError);
-                        }
-                      }
-
-                      onOCR(finalText);
+                      const result = await recognizeImage(src, uiLang);
+                      onOCR(result.text);
                     } catch (error) {
                       const message = error instanceof Error ? error.message : 'OCR failed';
                       console.error('Handwriting OCR failed', error);

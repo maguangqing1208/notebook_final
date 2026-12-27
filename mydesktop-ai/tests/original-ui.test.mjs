@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {handleRegistry} from '../registry.mjs';
+const load=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('original AI Workspace contains V2 modules without a separate vault or recognition navigation',()=>{
+ const app=load('App.tsx'),vault=load('components/AgentVault.tsx');
+ assert.match(app,/viewMode === 'settings'/);
+ for(const mode of ['knowledge','summary','assets','archives'])assert.match(app,new RegExp("setAiWorkspaceModule\\('"+mode+"'\\)"));
+ assert.doesNotMatch(app,/setViewMode\('vault'\)/);
+ assert.doesNotMatch(vault,/RecognitionPanel|识别接口/);
+ assert.match(app,/aiWorkspaceUnlocked && aiWorkspaceModule !== 'home'/);
+ assert.match(app,/hash\.startsWith\('#mdclip='\) \? 'knowledge' : 'assets'/);
+});
+test('original recognition controls use the intended service while local export remains local',()=>{
+ const app=load('App.tsx'),ink=load('components/HandwritingCanvas.tsx'),shared=load('services/imageRecognition.ts'),timeline=load('components/ProjectTimeline.tsx'),gemini=load('services/geminiService.ts');
+ assert.match(app,/await recognizeImage\(src, lang\)/);
+ assert.match(ink,/await recognizeImage\(src, uiLang\)/);
+ assert.match(shared,/tesseractService\.recognizeWithConfidence/);
+ assert.match(shared,/geminiService\.ocrHandwriting/);
+ assert.match(shared,/confidence:null,engine:'ai'/);
+ assert.match(app,/geminiService\.transcribeAudio\(src\)/);
+ assert.match(app,/geminiService\.transcribeAudio\(base64Audio\)/);
+ assert.match(app,/geminiService\.convertToLatex\(plain\)/);
+ assert.match(app,/convertHtmlToMarkdown\(getCleanContent\(\)\)/);
+ assert.match(app,/convertHtmlToLatex\(getCleanContent\(\)\)/);
+ assert.match(app,/geminiService\.refineMarkdown\(previewContent\)/);
+ assert.match(app,/geminiService\.extractDocument\(data\)/);
+ assert.match(timeline,/geminiService\.generateTimelineFromNote/);
+ assert.match(timeline,/onImportTasks\(aiDraft\)/);
+ assert.match(gemini,/apiPost<T>\(path,body,true\)/);
+});
+test('summary only sends selected owner-scoped synced note after consent',async()=>{
+ const notes=[{id:'note-a',title:'A',content:'<p>selected material</p>'},{id:'note-b',title:'B',content:'other private material'}];
+ const db={from(table){assert.equal(table,'workspaces');return {select(){return this},eq(k,v){assert.equal(k,'user_id');assert.equal(v,'owner-a');return this},async maybeSingle(){return {data:{data:{notes}}}}}}};
+ let sent='';
+ const helpers={json:(status,data)=>({status,data}),getAnon:()=>({}),requireUser:async()=>({user:{id:'owner-a'},token:'test'}),getUserClient:()=>db,ai:()=>({models:{generateContent:async ({contents})=>{sent=contents;return {text:'summary'}}}}),model:()=> 'test-model'};
+ const req=b=>new Request('https://test.invalid/api/registry/search',{method:'POST',body:JSON.stringify(b)});
+ await assert.rejects(handleRegistry(req({summary:true,ask:true,note_id:'note-a'}),{},helpers),/consent/);
+ await assert.rejects(handleRegistry(req({summary:true,ask:true,consent:true,note_id:'not-owned'}),{},helpers),/not found/);
+ const res=await handleRegistry(req({summary:true,ask:true,consent:true,note_id:'note-a'}),{},helpers);
+ assert.equal(res.status,200);assert.equal(res.data.sources[0].note_id,'note-a');assert.match(sent,/selected material/);assert.doesNotMatch(sent,/other private material/);
+});

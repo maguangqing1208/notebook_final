@@ -39,7 +39,7 @@ export const geminiService = {
    */
   async ocrHandwriting(base64Image: string): Promise<string> {
     const data = await postToAI<{ text: string }>("/api/ai/ocr-handwriting", { base64Image });
-    return data.text || "Could not transcribe handwriting.";
+    return data.text || "";
   },
 
   /**
@@ -52,6 +52,6 @@ export const geminiService = {
 
   async transcribeAudio(base64Audio: string): Promise<string> {
     const data = await postToAI<{ text: string }>("/api/ai/transcribe-audio", { base64Audio });
-    return data.text || "Could not transcribe audio.";
+    return data.text || "";
   }
 };
