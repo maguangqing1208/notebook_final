@@ -21,5 +21,5 @@ jobs:
           cache: npm
           cache-dependency-path: mydesktop-ai/package-lock.json
       - run: npm ci
-      - run: node --test tests/registry.test.mjs
+      - run: node --test tests/*.test.mjs
       - run: npm run build

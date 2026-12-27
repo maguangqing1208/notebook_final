@@ -31,8 +31,9 @@ loadEnvFile(".env");
 
 export const SERVER_CONFIG = Object.freeze({
   PORT: Number(process.env.PORT || 8787),
-  MODEL: process.env.GEMINI_MODEL || "gemini-3-flash-preview",
-  ALLOWED_ORIGINS: (process.env.ALLOWED_ORIGIN || "http://localhost:3000,http://localhost:3002")
+  HOST: process.env.HOST || "127.0.0.1",
+  MODEL: String(process.env.GEMINI_MODEL || "").trim(),
+  ALLOWED_ORIGINS: (process.env.ALLOWED_ORIGIN || "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3002,http://127.0.0.1:3002")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),

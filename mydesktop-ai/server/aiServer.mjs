@@ -2,11 +2,13 @@ import http from "node:http";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { API_KEYS, SERVER_CONFIG, validateRequiredKeys } from "./secrets.mjs";
+import { recognitionStatus, runRecognition } from "../recognition.mjs";
+import { handleRegistry } from "../registry.mjs";
 
-const { PORT, MODEL, ALLOWED_ORIGINS } = SERVER_CONFIG;
+const { PORT, HOST, MODEL, ALLOWED_ORIGINS } = SERVER_CONFIG;
 
 try {
   validateRequiredKeys(["SUPABASE_URL", "SUPABASE_ANON_KEY"]);
@@ -75,8 +77,8 @@ function getUserClient(token) {
 }
 
 function setCors(res, origin) {
-  const allowOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
-  res.setHeader("Access-Control-Allow-Origin", allowOrigin);
+  const allowOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : "";
+  if (allowOrigin) res.setHeader("Access-Control-Allow-Origin", allowOrigin);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
@@ -84,20 +86,21 @@ function setCors(res, origin) {
 
 function sendJson(res, status, payload, origin = "") {
   setCors(res, origin);
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(JSON.stringify(payload));
 }
 
-async function readBody(req) {
+async function readBody(req, maxSize = 15 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
-    const maxSize = 15 * 1024 * 1024;
+    const declared = Number(req.headers["content-length"] || 0);
+    if (declared > maxSize) { req.resume(); reject(Object.assign(new Error("Payload too large"), {statusCode:413})); return; }
 
     req.on("data", (chunk) => {
       size += chunk.length;
       if (size > maxSize) {
-        reject(new Error("Payload too large"));
+        reject(Object.assign(new Error("Payload too large"), {statusCode:413}));
         req.destroy();
         return;
       }
@@ -278,136 +281,10 @@ async function requireUser(req) {
   return { user: data.user, accessToken: token };
 }
 
-async function refineMarkdown(text) {
-  if (!ai) throw new Error("AI service is not configured. Missing GEMINI_API_KEY.");
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: `Improve and format the following text into professional, clean Markdown. Ensure headers, lists, and emphasis are used correctly to make it readable. Keep the original meaning but fix structural issues. Text: "${text}"`,
-  });
-  return response.text || text;
-}
-
-async function convertToLatex(text) {
-  if (!ai) throw new Error("AI service is not configured. Missing GEMINI_API_KEY.");
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: `Convert the following text into professional Markdown format, ensuring all mathematical formulas are wrapped in LaTeX ($ for inline, $$ for blocks). Text: "${text}"`,
-  });
-  return response.text || text;
-}
-
-async function generateTimeline(content) {
-  if (!ai) throw new Error("AI service is not configured. Missing GEMINI_API_KEY.");
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: `Extract tasks and dates from this note content and return them as a JSON array of objects with fields: title, start (YYYY-MM-DD), end (YYYY-MM-DD), and status ('todo', 'in-progress' or 'done'). Content: ${content}`,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            title: { type: Type.STRING },
-            start: { type: Type.STRING },
-            end: { type: Type.STRING },
-            status: { type: Type.STRING },
-          },
-          required: ["title", "start", "end", "status"],
-        },
-      },
-    },
-  });
-
-  try {
-    const items = JSON.parse(response.text || "[]");
-    return Array.isArray(items) ? items : [];
-  } catch {
-    return [];
-  }
-}
-
-async function ocrHandwriting(base64Image) {
-  if (!ai) throw new Error("AI service is not configured. Missing GEMINI_API_KEY.");
-  const match = base64Image.match(/^data:([^;]+);base64,(.+)$/);
-  if (!match) {
-    return "Could not transcribe handwriting: unsupported image format.";
-  }
-
-  const mimeType = match[1] || "image/png";
-  const data = match[2] || "";
-  if (!mimeType.startsWith("image/")) {
-    return "Could not transcribe handwriting: unsupported image format.";
-  }
-
-  if (!data) {
-    return "Could not transcribe handwriting.";
-  }
-
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: {
-      parts: [
-        { inlineData: { data, mimeType } },
-        {
-          text: [
-            "OCR transcription only.",
-            "Return only the text that appears in the image.",
-            "Do not explain, summarize, analyze, translate, or add comments.",
-            "Do not use markdown or bullet points.",
-            "Keep original line breaks when possible.",
-            "If no text is visible, return an empty string.",
-          ].join(" "),
-        },
-      ],
-    },
-  });
-  return response.text || "Could not transcribe handwriting.";
-}
-
-async function transcribeAudio(base64Audio) {
-  if (!ai) throw new Error("AI service is not configured. Missing GEMINI_API_KEY.");
-  const match = base64Audio.match(/^data:([^,]+),(.+)$/);
-  if (!match) {
-    return "Could not transcribe audio: unsupported audio format.";
-  }
-
-  const meta = match[1] || "";
-  const data = match[2] || "";
-  const [mimeTypeRaw] = meta.split(";");
-  const mimeType = mimeTypeRaw || "audio/mpeg";
-  const isBase64 = /;base64(?:;|$)/.test(meta);
-  if (!isBase64) {
-    return "Could not transcribe audio: unsupported audio format.";
-  }
-  if (!data) {
-    return "Could not transcribe audio: empty audio data.";
-  }
-
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: {
-      parts: [
-        { inlineData: { data, mimeType } },
-        { text: "Transcribe this audio into clear notes with paragraph breaks. Keep the original language and avoid adding content not present in the audio." },
-      ],
-    },
-  });
-  return response.text || "Could not transcribe audio.";
-}
-
-const aiRoutes = {
-  "/api/ai/refine-markdown": async (body) => ({ text: await refineMarkdown(ensureString(body.text, "text")) }),
-  "/api/ai/convert-to-latex": async (body) => ({ text: await convertToLatex(ensureString(body.text, "text")) }),
-  "/api/ai/generate-timeline": async (body) => ({ items: await generateTimeline(ensureString(body.content, "content")) }),
-  "/api/ai/ocr-handwriting": async (body) => ({ text: await ocrHandwriting(ensureString(body.base64Image, "base64Image")) }),
-  "/api/ai/transcribe-audio": async (body) => ({ text: await transcribeAudio(ensureString(body.base64Audio, "base64Audio")) }),
-};
-
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin || "";
   setCors(res, origin);
-  const url = new URL(req.url || "/", `http://localhost:${PORT}`);
+  const url = new URL(req.url || "/", `http://${HOST}:${PORT}`);
   const path = url.pathname;
 
   if (req.method === "OPTIONS") {
@@ -417,11 +294,30 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
-    if (req.method === "POST" && aiRoutes[path]) {
-      const body = await readBody(req);
-      const payload = await aiRoutes[path](body);
-      sendJson(res, 200, payload, origin);
-      return;
+    if (path === "/api/health" && req.method === "GET") {
+      sendJson(res,200,{service:"mydesktop",backend:"node",status:"ready"},origin);return;
+    }
+    if (path === "/api/ai/status" && req.method === "GET") {
+      await requireUser(req);
+      sendJson(res,200,recognitionStatus({key:!!API_KEYS.GEMINI_API_KEY,model:MODEL,backend:"node"}),origin);return;
+    }
+    if (path.startsWith("/api/ai/") && req.method === "POST") {
+      await requireUser(req);
+      const payload=await runRecognition(path,await readBody(req,12_000_000),{genai:ai,model:MODEL});
+      sendJson(res,200,payload,origin);return;
+    }
+    if (path.startsWith("/api/registry/")) {
+      const method=req.method||"GET", headers=new Headers({"Content-Type":"application/json"});
+      if(req.headers.authorization)headers.set("Authorization",req.headers.authorization);
+      const adapter=new Request(url,{method,headers,...(method==="POST"?{body:JSON.stringify(await readBody(req,17_000_000))}:{})});
+      const result=await handleRegistry(adapter,{},{
+        json:(status,payload)=>new Response(JSON.stringify(payload),{status,headers:{"Content-Type":"application/json"}}),
+        getAnon:()=>supabaseAnon,getUserClient:(_env,token)=>getUserClient(token),
+        requireUser:async()=>{const {user,accessToken}=await requireUser(req);return {user,token:accessToken}},
+        ai:()=>ai,model:()=>MODEL
+      });
+      if(path.startsWith("/api/registry/public/"))res.setHeader("Access-Control-Allow-Origin","*");
+      sendJson(res,result.status,await result.json(),origin);return;
     }
 
     if (path === "/api/auth/signup" && req.method === "POST") {
@@ -629,7 +525,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   console.log(`AI backend listening on http://localhost:${PORT}`);
   if (supabaseAdmin) {
     setTimeout(() => {

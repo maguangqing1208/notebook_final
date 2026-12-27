@@ -1,6 +1,7 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { handleRegistry } from "./registry.mjs";
+import { configuredModel, recognitionStatus, limitedJson, runRecognition } from "./recognition.mjs";
 
 export default {
   async fetch(request, env) {
@@ -30,9 +31,9 @@ function withCors(response, request, env) {
   const h = new Headers(response.headers);
   const origin = request.headers.get("origin") || "";
   const allow = allowedOrigins(env);
-  h.set("Access-Control-Allow-Origin", allow.length ? (allow.includes(origin) ? origin : allow[0]) : "*");
+  if (origin && (origin === new URL(request.url).origin || allow.includes(origin))) h.set("Access-Control-Allow-Origin", origin);
   h.set("Vary", "Origin");
-  if (new URL(request.url).pathname.startsWith("/api/registry/")) h.set("Cache-Control","no-store");
+  if (new URL(request.url).pathname.startsWith("/api/")) h.set("Cache-Control","no-store");
   if (new URL(request.url).pathname.startsWith("/api/registry/public/")) h.set("Access-Control-Allow-Origin","*");
   h.set("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
   h.set("Access-Control-Allow-Headers", "Content-Type,Authorization");
@@ -99,7 +100,7 @@ function getUserClient(env, token) {
 }
 
 function model(env) {
-  return env.GEMINI_MODEL || "gemini-2.5-flash";
+  return configuredModel(env);
 }
 
 function ai(env) {
@@ -156,106 +157,15 @@ async function requireUser(request, anon) {
   return { token, user: data.user };
 }
 
-async function handleAiRoute(path, request, env) {
-  const genai = ai(env);
-  if (!genai) throw new Error("AI service is not configured. Missing GEMINI_API_KEY.");
-  const m = model(env);
-  const b = await body(request);
-
-  if (path === "/api/ai/refine-markdown") {
-    const text = mustString(b.text, "text");
-    const res = await genai.models.generateContent({
-      model: m,
-      contents: `Improve and format the following text into professional, clean Markdown. Text: "${text}"`,
-    });
-    return json(200, { text: res.text || text });
-  }
-
-  if (path === "/api/ai/convert-to-latex") {
-    const text = mustString(b.text, "text");
-    const res = await genai.models.generateContent({
-      model: m,
-      contents: `Convert this text to Markdown and wrap formulas in LaTeX: "${text}"`,
-    });
-    return json(200, { text: res.text || text });
-  }
-
-  if (path === "/api/ai/generate-timeline") {
-    const content = mustString(b.content, "content");
-    const res = await genai.models.generateContent({
-      model: m,
-      contents: `Extract timeline tasks from content and return JSON array with title,start,end,status: ${content}`,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              start: { type: Type.STRING },
-              end: { type: Type.STRING },
-              status: { type: Type.STRING },
-            },
-            required: ["title", "start", "end", "status"],
-          },
-        },
-      },
-    });
-    try {
-      return json(200, { items: JSON.parse(res.text || "[]") });
-    } catch {
-      return json(200, { items: [] });
-    }
-  }
-
-  if (path === "/api/ai/ocr-handwriting") {
-    const base64Image = mustString(b.base64Image, "base64Image");
-    const m0 = base64Image.match(/^data:([^;]+);base64,(.+)$/);
-    if (!m0) return json(200, { text: "Could not transcribe handwriting: unsupported image format." });
-    const [, mimeType, data] = m0;
-    const res = await genai.models.generateContent({
-      model: m,
-      contents: {
-        parts: [
-          { inlineData: { data, mimeType } },
-          { text: "OCR only. Return exact text from image." },
-        ],
-      },
-    });
-    return json(200, { text: res.text || "" });
-  }
-
-  if (path === "/api/ai/transcribe-audio") {
-    const base64Audio = mustString(b.base64Audio, "base64Audio");
-    const m0 = base64Audio.match(/^data:([^,]+),(.+)$/);
-    if (!m0) return json(200, { text: "Could not transcribe audio: unsupported audio format." });
-    const meta = m0[1] || "";
-    const data = m0[2] || "";
-    const [mimeTypeRaw] = meta.split(";");
-    const mimeType = mimeTypeRaw || "audio/mpeg";
-    const res = await genai.models.generateContent({
-      model: m,
-      contents: {
-        parts: [
-          { inlineData: { data, mimeType } },
-          { text: "Transcribe this audio into clear notes." },
-        ],
-      },
-    });
-    return json(200, { text: res.text || "" });
-  }
-
-  return json(404, { error: "Not found" });
-}
-
 async function handleApi(request, env) {
   const path = new URL(request.url).pathname;
   const method = request.method.toUpperCase();
 
   try {
+    if (path === "/api/health" && method === "GET") return json(200,{service:"mydesktop",backend:"cloudflare-worker",status:"ready"});
     if (path.startsWith("/api/registry/")) return await handleRegistry(request, env, { json, requireUser, getAnon, getUserClient, ai, model });
     if (path === "/api/_env" && method === "GET") {
+      await requireUser(request,getAnon(env));
       return json(200, {
         has_SUPABASE_URL: !!envValue(env, ["SUPABASE_URL", "VITE_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
         has_SUPABASE_ANON_KEY: !!envValue(env, [
@@ -271,8 +181,13 @@ async function handleApi(request, env) {
     const anon = getAnon(env);
     const admin = getAdmin(env);
 
+    if (path === "/api/ai/status" && method === "GET") {
+      await requireUser(request,anon);
+      return json(200,recognitionStatus({key:!!env.GEMINI_API_KEY,model:model(env),backend:"cloudflare-worker"}));
+    }
     if (path.startsWith("/api/ai/") && method === "POST") {
-      return await handleAiRoute(path, request, env);
+      await requireUser(request,anon);
+      return json(200,await runRecognition(path,await limitedJson(request),{genai:ai(env),model:model(env)}));
     }
 
     if (path === "/api/auth/signup" && method === "POST") {

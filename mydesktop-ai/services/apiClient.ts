@@ -1,7 +1,7 @@
 function resolveApiBase(): string {
   const configured = (import.meta.env.VITE_AI_API_BASE_URL as string | undefined)?.trim();
   if (configured) return configured.replace(/\/+$/, "");
-  if (import.meta.env.DEV) return "http://localhost:8787";
+  if (import.meta.env.DEV) return ""; // Vite same-origin /api proxy; one backend-port setting.
   if (typeof window !== "undefined" && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
     return window.location.origin;
   }
