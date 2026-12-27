@@ -6,12 +6,17 @@ const load=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('original AI Workspace contains V2 modules without a separate vault or recognition navigation',()=>{
  const app=load('App.tsx'),vault=load('components/AgentVault.tsx');
  assert.match(app,/viewMode === 'settings'/);
- for(const mode of ['knowledge','summary','assets','archives'])assert.match(app,new RegExp("setAiWorkspaceModule\\('"+mode+"'\\)"));
+ const drawer=load('components/WorkspaceDrawer.tsx');
+ for(const mode of ['knowledge','summary','assets','archives'])assert.ok(drawer.includes("mode:'"+mode+"'"));
  assert.doesNotMatch(app,/setViewMode\('vault'\)/);
  assert.doesNotMatch(vault,/RecognitionPanel|识别接口/);
  assert.doesNotMatch(app,/aiWorkspaceUnlocked/);
  assert.match(app,/aiWorkspaceModule !== 'home'/);
  assert.match(app,/空间超过30M/);
+ assert.ok(app.indexOf('<WorkspaceDrawer')<app.indexOf('{notebooks.map(nb'));
+ assert.match(drawer,/aria-expanded=/);
+ assert.match(drawer,/setPointerCapture/);
+ assert.match(load('public/athelenena-brand.css'),/grid-template-rows:1fr/);
  assert.match(vault,/登记原平台链接/);
  assert.match(vault,/本地上传标准 JSON/);
  assert.match(app,/hash\.startsWith\('#mdclip='\) \? 'knowledge' : 'assets'/);

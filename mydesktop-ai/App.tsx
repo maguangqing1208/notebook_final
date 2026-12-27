@@ -64,6 +64,7 @@ import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
 import { geminiService } from './services/geminiService';
 const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
 import BrandMark from './components/BrandMark';
+import WorkspaceDrawer, { workspaceItems } from './components/WorkspaceDrawer';
 import StorageUpgrade, { type StorageStatus, FREE_STORAGE_BYTES } from './components/StorageUpgrade';
 import { apiGet } from './services/apiClient';
 import { recognizeImage } from './services/imageRecognition';
@@ -4151,7 +4152,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   };
 
   return (
-    <div className="flex h-[100dvh] athelenena-galaxy text-slate-200 overflow-hidden font-sans">
+    <div className="ath-app flex h-[100dvh] athelenena-galaxy text-slate-200 overflow-hidden font-sans">
       <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} accept="*" />
       <input type="file" ref={imageInputRef} className="hidden" onChange={handleImageUpload} accept="image/*" />
       <input type="file" ref={audioInputRef} className="hidden" onChange={handleAudioUpload} accept="audio/*" />
@@ -4448,7 +4449,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         </div>
       )}
 
-      <div className="no-print">
+      <div className="no-print ath-sidebar-shell">
         {isMobile && sidebarOpen && (
           <button
             type="button"
@@ -4461,18 +4462,49 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         {!sidebarOpen && <button onClick={() => setSidebarOpen(true)} className="fixed top-4 left-4 z-[170] p-2 bg-slate-800 rounded-md shadow-lg border border-slate-700 hover:bg-slate-700 transition-all"><Menu size={20} /></button>}
         
         {/* Adaptive Sidebar: Fixed Full width on mobile when open, Relative on Desktop */}
-        <aside className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} fixed md:relative md:translate-x-0 z-[150] h-full w-[86vw] max-w-[340px] md:w-80 transition-transform duration-300 border-r border-slate-900 bg-slate-950 flex flex-col overflow-hidden`}>
-          <div className="p-4 flex items-center justify-between border-b border-slate-900">
+        <aside className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} fixed md:relative md:translate-x-0 z-[150] h-full w-[86vw] max-w-[340px] md:w-[296px] transition-transform duration-300 border-r border-slate-900 bg-slate-950 flex flex-col overflow-hidden ath-sidebar`}>
+          <div className="ath-brand-header p-4 flex items-center justify-between border-b border-slate-900">
             <div className="flex items-center gap-3">
               <BrandMark size={46} running={isProcessing||isRecordingMemoProcessing||formulaConverting}/>
               <div><h1 className="font-extrabold text-lg tracking-tight leading-none">athelenena</h1><span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{t.subtitle}</span></div>
             </div>
             <button onClick={() => setSidebarOpen(false)} className="p-1.5 text-slate-500 hover:text-white"><X size={20} /></button>
           </div>
-          <div className="px-3 pt-3 pb-1">
-            <button type="button" onClick={() => {setAiWorkspaceModule('home');setViewMode('settings');if(window.innerWidth<768)setSidebarOpen(false);}} className={`w-full flex items-center justify-start gap-2.5 px-3 py-2 rounded-xl border text-sm font-bold transition-colors ${viewMode==='settings'?'bg-cyan-600/20 text-cyan-100 border-cyan-500/40':'bg-slate-900/55 border-slate-800 text-slate-200 hover:border-indigo-400/60'}`}><Settings2 size={17}/>{t.aiWorkspace}</button>
-          </div>
-          <div className="px-3 py-3 grid grid-cols-4 gap-2 border-b border-slate-900 bg-slate-900/20">
+          <div className="flex-1 overflow-y-auto px-3 py-3 custom-scrollbar ath-sidebar-scroll">
+            <WorkspaceDrawer zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={(mode)=>{setAiWorkspaceModule(mode);setViewMode('settings');if(window.innerWidth<768)setSidebarOpen(false);}}/>
+            {selectedNoteIds.size > 0 && (
+              <div className="mx-2 mb-3 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-2 flex items-center justify-between">
+                <div className="text-[11px] text-slate-300 font-bold">{selectedNoteIds.size} {t.notes}</div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setPendingDeleteNoteIds(Array.from(selectedNoteIds))}
+                    className="px-2 py-1 rounded-md border border-red-500/40 text-[10px] text-red-300 hover:bg-red-500/10"
+                    type="button"
+                  >
+                    {t.deleteSelected}
+                  </button>
+                  <button
+                    onClick={clearSelectedNotes}
+                    className="px-2 py-1 rounded-md border border-slate-700 text-[10px] text-slate-300 hover:bg-slate-800"
+                    type="button"
+                  >
+                    {t.clearSelection}
+                  </button>
+                </div>
+              </div>
+            )}
+            {notebooks.map(nb => {
+              const rootFolders = rootFoldersByNotebook.get(nb.id) || [];
+              return (
+                <div key={nb.id} className="ath-notebook mb-6">
+                  <div className="ath-notebook-title flex items-center justify-between px-3 mb-2 group">
+                    <div className="flex items-center gap-2">
+                      <span className="text-slate-100 tracking-tight text-[13px] font-bold">{nb.name}</span>
+                    </div>
+                    <button onClick={() => sharedTreeProps.createFolder(nb.id, null)} className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-500 hover:text-indigo-400"><FolderPlus size={12} /></button>
+                  </div>
+                  {nb.id === notebooks[0]?.id && (
+          <div className="ath-desktop-tools px-2 py-2 grid grid-cols-4 gap-1">
             <button
               onClick={() => {
                 const target = notes.find((n) => n.type === 'text');
@@ -4528,38 +4560,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             </button>
             <button onClick={() => { setViewMode('timeline'); if(window.innerWidth < 768) setSidebarOpen(false); }} className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all ${viewMode === 'timeline' ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/20' : 'text-slate-500 hover:bg-slate-800/50'}`}><Calendar size={18} /><span className="text-[9px] font-bold">{t.timeline}</span></button>
           </div>
-          <div className="flex-1 overflow-y-auto px-2 py-4 custom-scrollbar">
-            {selectedNoteIds.size > 0 && (
-              <div className="mx-2 mb-3 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-2 flex items-center justify-between">
-                <div className="text-[11px] text-slate-300 font-bold">{selectedNoteIds.size} {t.notes}</div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setPendingDeleteNoteIds(Array.from(selectedNoteIds))}
-                    className="px-2 py-1 rounded-md border border-red-500/40 text-[10px] text-red-300 hover:bg-red-500/10"
-                    type="button"
-                  >
-                    {t.deleteSelected}
-                  </button>
-                  <button
-                    onClick={clearSelectedNotes}
-                    className="px-2 py-1 rounded-md border border-slate-700 text-[10px] text-slate-300 hover:bg-slate-800"
-                    type="button"
-                  >
-                    {t.clearSelection}
-                  </button>
-                </div>
-              </div>
-            )}
-            {notebooks.map(nb => {
-              const rootFolders = rootFoldersByNotebook.get(nb.id) || [];
-              return (
-                <div key={nb.id} className="mb-6">
-                  <div className="flex items-center justify-between px-3 mb-2 group">
-                    <div className="flex items-center gap-2">
-                      <span className="text-slate-100 tracking-[0.12em] text-[10px] font-black">{nb.name}</span>
-                    </div>
-                    <button onClick={() => sharedTreeProps.createFolder(nb.id, null)} className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-500 hover:text-indigo-400"><FolderPlus size={12} /></button>
-                  </div>
+                  )}
                   <div className="space-y-0.5">{rootFolders.map(folder => <TreeItem key={folder.id} folderId={folder.id} depth={0} notebookId={nb.id} {...sharedTreeProps} />)}</div>
                 </div>
               );
@@ -4589,7 +4590,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               </div>
             )}
             <div className="px-1 space-y-2">
-              <div className="text-[11px] text-slate-400 flex items-center justify-between"><span>{lang.startsWith('zh')?'存储空间':'Storage'}</span><span className="font-bold">{notebookUsage} / {storageStatus?.plan==='paid' ? formatBytes(storageCapacity) : '30 MB'}</span></div>
+              <div className="text-[11px] text-slate-400 flex items-center justify-between"><span>{lang.startsWith('zh')?'存储空间':'Storage'}</span><span className="font-bold">{notebookUsage} / {storageStatus?.plan==='paid' ? (storageCapacity>=1e9?(storageCapacity/1e9).toFixed(1)+' GB':(storageCapacity/1e6).toFixed(0)+' MB') : '30 MB'}</span></div>
               <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div className="h-full rounded-full bg-indigo-400 transition-all" style={{width:Math.min(100,totalStorageBytes/Math.max(1,storageCapacity)*100)+'%'}}/></div>
               <button type="button" onClick={handleStorageUpgrade} className="w-full rounded-lg border border-slate-700 py-2 px-2 text-xs text-indigo-200 hover:border-indigo-400 flex items-center justify-between"><span>{lang.startsWith('zh')?'空间超过30M':'Beyond 30 MB'}</span><span>{storageStatus?.plan==='paid'?(lang.startsWith('zh')?'管理订阅':'Manage'):(lang.startsWith('zh')?'付费升级':'Upgrade')}</span></button>
             </div>
@@ -4597,9 +4598,9 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         </aside>
       </div>
 
-      <main className="flex-1 flex flex-col overflow-hidden relative w-full">
-        <header className="no-print h-14 border-b border-slate-900 flex items-center justify-between px-4 md:px-6 bg-slate-950/90 backdrop-blur-xl z-[45]">
-          <div className="flex-1"></div>
+      <main className="ath-main flex-1 flex flex-col overflow-hidden relative w-full">
+        <header className="ath-topbar no-print h-14 border-b border-slate-900 flex items-center justify-between px-4 md:px-6 bg-slate-950/90 backdrop-blur-xl z-[45]">
+          <div className="flex-1 min-w-0 pl-9 md:pl-0 ath-breadcrumb"><span>{viewMode==='settings'?t.aiWorkspace:viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
 
           <div className="flex items-center gap-2 pl-2 flex-shrink-0 bg-slate-950 shadow-[-10px_0_20px_#020617]">
             <div ref={searchRef} className="relative">
@@ -5018,16 +5019,28 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                 }} />
               </Suspense>
             ) : (
-            <div className="h-full overflow-y-auto p-5 md:p-8">
-              <div className="max-w-4xl mx-auto space-y-4">
-                <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-100">{t.aiWorkspace}</h2><p className="text-sm text-slate-400 mt-1">{lang.startsWith('zh')?'AI 功能免费开放 · 存储超过 30 MB 时升级空间':'AI features are free · Upgrade storage beyond 30 MB'}</p></div><BrandMark size={54}/></div>
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                  <button type="button" onClick={() => setAiWorkspaceModule('knowledge')} className="text-left rounded-2xl border p-5 border-cyan-500/40 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/20"><div className="text-base font-black">{t.aiWorkspacePersonalKb}</div></button>
-                  <button type="button" onClick={() => setAiWorkspaceModule('summary')} className="text-left rounded-2xl border p-5 border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-100 hover:bg-fuchsia-500/20"><div className="text-base font-black">{t.aiWorkspaceMagicSummary}</div></button>
-                  <button type="button" onClick={() => setAiWorkspaceModule('assets')} className="text-left rounded-2xl border p-5 border-indigo-500/40 bg-indigo-500/10 text-indigo-100 hover:bg-indigo-500/20"><div className="text-base font-black">Bot / Agent</div></button>
-                  <button type="button" onClick={() => setAiWorkspaceModule('archives')} className="text-left rounded-2xl border p-5 border-teal-500/40 bg-teal-500/10 text-teal-100 hover:bg-teal-500/20"><div className="text-base font-black">{lang.startsWith('zh')?'压缩资料归档':'Compressed archives'}</div></button>
-                  <button type="button" disabled className="text-left rounded-2xl border p-5 border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed"><div className="text-base font-black">{t.aiWorkspaceCollab}</div><div className="text-xs mt-1">{lang.startsWith('zh')?'待开发':'Coming later'}</div></button>
+            <div className="h-full overflow-y-auto p-5 md:p-9 ath-home">
+              <div className="max-w-5xl mx-auto space-y-7">
+                <section className="ath-home-hero">
+                 <div className="min-w-0">
+                   <h2 className="ath-home-title">{t.aiWorkspace}</h2>
+                   <p>{lang.startsWith('zh')?'管理你的知识、Bot 与 Agent，以及本地资料。':'Manage your knowledge, Bots, Agents and local files.'}</p>
+                 </div>
+                 <BrandMark size={84}/>
+                </section>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 ath-home-grid">
+                 {workspaceItems(lang.startsWith('zh')).map(({mode,label,description,icon:Icon})=>
+                  <button key={mode} type="button" onClick={()=>setAiWorkspaceModule(mode)} className="ath-module-card">
+                   <span className="ath-module-icon" data-mode={mode}><Icon size={23}/></span>
+                   <span className="ath-module-info"><strong>{label}</strong><span>{description}</span></span>
+                   <ChevronRight size={18} className="ath-module-arrow"/>
+                  </button>)}
                 </div>
+                <section className="ath-home-recent">
+                 <h3>{lang.startsWith('zh')?'最近笔记':'Recent notes'}</h3>
+                 {[...notes].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5).map(note=><button type="button" className="ath-recent-row" key={note.id} onClick={()=>{setActiveNoteId(note.id);setViewMode('notes')}}><FileText size={16}/><span>{note.title}</span><ChevronRight size={15}/></button>)}
+                 {!notes.length&&<p>{lang.startsWith('zh')?'尚无笔记':'No notes yet'}</p>}
+                </section>
               </div>
             </div>
             )
