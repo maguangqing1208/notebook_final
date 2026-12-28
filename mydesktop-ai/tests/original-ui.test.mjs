@@ -7,7 +7,13 @@ test('original AI Workspace contains V2 modules without a separate vault or reco
  const app=load('App.tsx'),vault=load('components/AgentVault.tsx');
  assert.match(app,/viewMode === 'settings'/);
  const drawer=load('components/WorkspaceDrawer.tsx');
- for(const mode of ['knowledge','summary','assets','archives'])assert.ok(drawer.includes("mode:'"+mode+"'"));
+ for(const mode of ['knowledge','assets','models'])assert.ok(drawer.includes("mode:'"+mode+"'"));
+ assert.ok(!drawer.includes("mode:'summary'")&&!drawer.includes("mode:'archives'"));
+ assert.match(vault,/knowledge-tabs/);
+ assert.match(app,/viewMode==='notes'&&<div className="ath-desktop-tree"/);
+ assert.match(app,/ModelQuotaStrip/);
+ assert.match(vault,/onOpenAsset/);
+ assert.match(load('components/AssetCatalog.tsx'),/关联知识笔记/);
  assert.doesNotMatch(app,/setViewMode\('vault'\)/);
  assert.doesNotMatch(vault,/RecognitionPanel|识别接口/);
  assert.doesNotMatch(app,/aiWorkspaceUnlocked/);

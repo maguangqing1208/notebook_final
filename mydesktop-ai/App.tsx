@@ -65,6 +65,7 @@ import { geminiService } from './services/geminiService';
 const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
 import BrandMark from './components/BrandMark';
 import WorkspaceDrawer, { SlidingDrawer, workspaceItems, type WorkspaceModule } from './components/WorkspaceDrawer';
+import ModelHub,{ModelQuotaStrip,loadHub,storeHub,type HubData} from './components/ModelHub';
 import StorageUpgrade, { type StorageStatus, FREE_STORAGE_BYTES } from './components/StorageUpgrade';
 import { apiGet } from './services/apiClient';
 import { recognizeImage } from './services/imageRecognition';
@@ -754,6 +755,7 @@ interface AppProps {
   initialWorkspace?: Partial<WorkspaceState> | null;
   onWorkspaceChange?: (workspace: WorkspaceState) => void;
   userDisplayName?: string;
+  ownerId?: string;
   onSignOut?: () => void | Promise<void>;
 }
 
@@ -1280,7 +1282,7 @@ const TreeItem: React.FC<any> = ({
   );
 };
 
-const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisplayName, onSignOut }) => {
+const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisplayName, ownerId, onSignOut }) => {
   const seededWorkspace = useMemo(() => hydrateWorkspace(initialWorkspace), [initialWorkspace]);
 
   const [lang, setLang] = useState<LangKey>(seededWorkspace.lang);
@@ -1296,11 +1298,19 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const [viewMode, setViewMode] = useState<ViewMode>(seededWorkspace.viewMode);
   const [aiWorkspaceModule, setAiWorkspaceModule] = useState<WorkspaceModule>('knowledge');
   const [workspaceLinkRevision, setWorkspaceLinkRevision] = useState(0);
+  const [assetFocus,setAssetFocus]=useState('');
+  const [summaryFocus,setSummaryFocus]=useState('');
+  const [hubData,setHubData]=useState<HubData>(()=>loadHub(ownerId));
+  const updateHub=(data:HubData)=>{setHubData(data);storeHub(ownerId,data);};
+  const openWorkspace=(mode:WorkspaceModule,noteId='')=>{setAssetFocus('');setSummaryFocus(noteId);setAiWorkspaceModule(mode);setViewMode('settings');if(window.innerWidth<768)setSidebarOpen(false);};
+  const openAsset=(id:string)=>{setAssetFocus(id);setAiWorkspaceModule('assets');setWorkspaceLinkRevision(n=>n+1);setViewMode('settings');};
+
   useEffect(() => {
     const openWorkspaceLink = () => {
       const hash = window.location.hash;
-      if (!/^#md(clip|agent|import)=/.test(hash)) return;
+      if (!/^#md(clip|agent|import|asset)=/.test(hash)) return;
       setAiWorkspaceModule(hash.startsWith('#mdclip=') ? 'knowledge' : 'assets');
+      if(hash.startsWith('#mdasset=')){try{setAssetFocus(decodeURIComponent(hash.slice(9)))}catch{setAssetFocus('')}}else setAssetFocus('');
       setWorkspaceLinkRevision(n => n + 1);
       setViewMode('settings');
       if (window.innerWidth < 768) setSidebarOpen(false);
@@ -4499,7 +4509,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             <button onClick={() => setSidebarOpen(false)} className="p-1.5 text-slate-500 hover:text-white"><X size={20} /></button>
           </div>
           <div className="flex-1 overflow-y-auto px-3 py-3 custom-scrollbar ath-sidebar-scroll">
-            <WorkspaceDrawer zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={(mode)=>{setAiWorkspaceModule(mode);setViewMode('settings');if(window.innerWidth<768)setSidebarOpen(false);}}/>
+            <WorkspaceDrawer zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={mode=>openWorkspace(mode)}/>
             <SlidingDrawer title="My Desktop" storeKey="athelenena-desktop-drawer" kind="desktop" zh={lang.startsWith('zh')}>
           <div className="ath-drawer-nav">
             <button
@@ -4558,7 +4568,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             <button onClick={() => { setViewMode('timeline'); if(window.innerWidth < 768) setSidebarOpen(false); }} className="ath-drawer-item" data-active={viewMode === 'timeline'}><Calendar size={16} /><span >{t.timeline}</span></button>
             <button type="button" className="ath-drawer-item" data-active={viewMode==='graph'} onClick={()=>{setViewMode('graph');if(window.innerWidth<768)setSidebarOpen(false);}}><Share2 size={16}/><span>{t.graph}</span></button>
           </div>
-              <div className="ath-desktop-tree">
+              {viewMode==='notes'&&<div className="ath-desktop-tree">
             {selectedNoteIds.size > 0 && (
               <div className="mx-2 mb-3 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-2 flex items-center justify-between">
                 <div className="text-[11px] text-slate-300 font-bold">{selectedNoteIds.size} {t.notes}</div>
@@ -4595,10 +4605,11 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                 </div>
               );
             })}
-              </div>
+              </div>}
             </SlidingDrawer>
           </div>
           <div className="border-t border-slate-900 p-3 bg-slate-950/90">
+            <ModelQuotaStrip data={hubData} onOpen={()=>openWorkspace('models')}/>
             {onSignOut && (
               <div className="mb-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-2 py-2">
                 <div className="px-1 text-[10px] text-slate-500 flex items-center justify-between gap-2">
@@ -4624,7 +4635,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
       <main className="ath-main flex-1 flex flex-col overflow-hidden relative w-full">
         <header className="ath-topbar no-print h-14 border-b border-slate-900 flex items-center justify-between px-4 md:px-6 bg-slate-950/90 backdrop-blur-xl z-[45]">
-          <div className="flex-1 min-w-0 pl-9 md:pl-0 ath-breadcrumb"><span>{viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===aiWorkspaceModule)?.label||t.aiWorkspace):viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
+          <div className="flex-1 min-w-0 pl-9 md:pl-0 ath-breadcrumb"><span>{viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===(aiWorkspaceModule==='summary'||aiWorkspaceModule==='archives'?'knowledge':aiWorkspaceModule))?.label||t.aiWorkspace):viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
 
           <div className="flex items-center gap-2 pl-2 flex-shrink-0 bg-slate-950 shadow-[-10px_0_20px_#020617]">
             <div ref={searchRef} className="relative">
@@ -5031,7 +5042,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             </Suspense>
           ) : viewMode === 'settings' ? (
               <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{t.loading}</div>}>
-                <AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} knowledgeTitle={t.aiWorkspacePersonalKb} summaryTitle={t.aiWorkspaceMagicSummary} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
+                {aiWorkspaceModule==='models'?<ModelHub data={hubData} onChange={updateHub}/>:<AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} initialSummaryNoteId={summaryFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} summaryTitle={t.aiWorkspaceMagicSummary} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
                   if (!folders.some(f => f.id === draft.folderId)) return false;
                   const id = crypto.randomUUID();
                   const note: Note = { id, parentId: draft.folderId, title: buildUniqueName(draft.title.trim().slice(0,200), notes.filter(n => n.parentId === draft.folderId).map(n => n.title), t.newNote), content: '<div>'+escapeHtml(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+escapeHtml(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] };
@@ -5039,7 +5050,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                   if (!canStoreWorkspace(nextNotes)) return false;
                   setNotes(nextNotes); setExpandedFolders(prev => new Set([...prev, draft.folderId]));
                   setActiveNoteId(id); return id;
-                }} />
+                }} />}
               </Suspense>
           ) : <div className="h-full flex items-center justify-center text-slate-800"><Book size={120} className="opacity-10 animate-pulse" /></div>}
         </div>

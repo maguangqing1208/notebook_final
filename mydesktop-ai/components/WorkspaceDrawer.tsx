@@ -1,12 +1,11 @@
 import React, {useEffect, useId, useRef, useState} from 'react';
-import {Archive, BookOpen, Bot, ChevronDown, Sparkles, GripHorizontal, FolderOpen} from 'lucide-react';
+import {Activity, BookOpen, Bot, ChevronDown, Sparkles, GripHorizontal, FolderOpen} from 'lucide-react';
 
-export type WorkspaceModule = 'knowledge'|'summary'|'assets'|'archives';
+export type WorkspaceModule = 'knowledge'|'summary'|'assets'|'archives'|'models';
 export const workspaceItems = (zh:boolean) => [
  {mode:'knowledge' as const, label:zh?'个人知识库':'Knowledge base', icon:BookOpen},
- {mode:'summary' as const, label:zh?'魔法总结助手':'Summary assistant', icon:Sparkles},
- {mode:'assets' as const, label:'Bot / Agent', icon:Bot},
- {mode:'archives' as const, label:zh?'压缩资料归档':'Compressed archives', icon:Archive},
+ {mode:'assets' as const, label:zh?'Bot / Agent 资产库':'Bot / Agent', icon:Bot},
+ {mode:'models' as const, label:zh?'模型与额度':'Models & quotas', icon:Activity},
 ];
 
 export function SlidingDrawer({title,storeKey,zh,kind='ai',children}:{title:string;storeKey:string;zh:boolean;kind?:'ai'|'desktop';children:React.ReactNode}){
@@ -35,7 +34,7 @@ export function SlidingDrawer({title,storeKey,zh,kind='ai',children}:{title:stri
 export default function WorkspaceDrawer({zh,active,onSelect}:{zh:boolean;active:WorkspaceModule|null;onSelect:(mode:WorkspaceModule)=>void}) {
  return <SlidingDrawer title={zh?'AI 工作台':'AI Workspace'} storeKey="athelenena-workspace-drawer" zh={zh}>
   <nav className="ath-drawer-nav" aria-label={zh?'AI 功能':'AI tools'}>
-   {workspaceItems(zh).map(({mode,label,icon:Icon})=><button key={mode} className="ath-drawer-item" aria-current={active===mode?'page':undefined} data-active={active===mode} onClick={()=>onSelect(mode)} type="button"><Icon size={16}/><span>{label}</span></button>)}
+   {workspaceItems(zh).map(({mode,label,icon:Icon})=><button key={mode} className="ath-drawer-item" aria-current={(active===mode||(mode==='knowledge'&&(active==='summary'||active==='archives')))?'page':undefined} data-active={(active===mode||(mode==='knowledge'&&(active==='summary'||active==='archives')))} onClick={()=>onSelect(mode)} type="button"><Icon size={16}/><span>{label}</span></button>)}
   </nav>
  </SlidingDrawer>;
 }

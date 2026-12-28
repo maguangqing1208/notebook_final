@@ -1,3 +1,4 @@
+import {probeModel,probeProviders} from './model-probe.mjs';
 /** V2 APIs for Cloudflare Worker. Existing auth/workspace data stays unchanged. */
 const uid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const secrets=/password|secret|token|api[-_ ]?key|credential|authorization|private[-_ ]?key|cookie/i;
@@ -41,6 +42,12 @@ export async function handleRegistry(request,env,h){
  const anon=getAnon(env);let share=p.match(/^\/api\/registry\/public\/([\da-f-]+)$/i);
  if(m==='GET'&&share){const data=check(await anon.rpc('md_public_manifest',{share_token:mustId(share[1])}));if(!data)throw bad('Share not found or revoked',404);return json(200,data);}
  const {user,token}=await requireUser(request,anon),db=getUserClient(env,token),owner=user.id;
+ if(p==='/api/registry/model-probe'&&m==='GET')return json(200,{enabled:true,providers:probeProviders});
+ if(p==='/api/registry/model-probe'&&m==='POST'){
+   const b=await jsonBody(request,6000);if(b.consent!==true)throw bad('Explicit consent required for API check');
+   return json(200,await probeModel(b.provider,b.api_key));
+ }
+
  if(p==='/api/registry/assets'&&m==='GET'){
   const assets=check(await db.from('md_agents').select('id,folder_id,created_at,md_agent_versions(version,manifest,created_at)').eq('user_id',owner).order('created_at',{ascending:false}));
   const shares=check(await db.from('md_agent_shares').select('agent_id,token,version').eq('user_id',owner));
@@ -69,7 +76,13 @@ export async function handleRegistry(request,env,h){
  if(p==='/api/registry/links'&&m==='POST'){
   const b=await jsonBody(request),agent_id=mustId(b.agent_id),note_id=text(b.note_id,'note',200,true);
   if(b.remove===true)check(await db.from('md_note_agents').delete().eq('user_id',owner).eq('note_id',note_id).eq('agent_id',agent_id));
-  else check(await db.from('md_note_agents').upsert({user_id:owner,note_id,agent_id},{onConflict:'user_id,note_id,agent_id'}));
+  else {
+   const ws=check(await db.from('workspaces').select('data').eq('user_id',owner).maybeSingle())?.data||{};
+   if(!(ws.notes||[]).some(n=>n.id===note_id))throw bad('Note not found or not synced',404);
+   const agent=check(await db.from('md_agents').select('id').eq('id',agent_id).eq('user_id',owner).maybeSingle());
+   if(!agent)throw bad('Asset not found',404);
+   check(await db.from('md_note_agents').upsert({user_id:owner,note_id,agent_id},{onConflict:'user_id,note_id,agent_id'}));
+  }
   return json(200,{ok:true});
  }
  if(p==='/api/registry/archives'&&m==='GET')return json(200,{archives:check(await db.from('md_archives').select('*').eq('user_id',owner).order('created_at',{ascending:false}))});

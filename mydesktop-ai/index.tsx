@@ -155,6 +155,8 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
       }
     >
       <App
+        key={session.user.id}
+        ownerId={session.user.id}
         initialWorkspace={workspace}
         onWorkspaceChange={handleWorkspaceChange}
         userDisplayName={userDisplayName}
