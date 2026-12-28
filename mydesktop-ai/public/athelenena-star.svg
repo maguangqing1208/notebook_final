@@ -1,16 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="athelenena">
  <defs>
-  <linearGradient id="velvet" x1=".28" y1="0" x2=".63" y2="1">
-   <stop stop-color="#c092ff"/><stop offset=".44" stop-color="#9561fc"/><stop offset="1" stop-color="#6642dd"/>
+  <linearGradient id="plum" x1=".32" y1="0" x2=".6" y2="1">
+   <stop stop-color="#c5a5ff"/><stop offset=".55" stop-color="#ad8afa"/><stop offset="1" stop-color="#9169ed"/>
   </linearGradient>
-  <radialGradient id="light" cx=".41" cy=".29" r=".74">
-   <stop stop-color="#ede0ff" stop-opacity=".22"/><stop offset=".65" stop-color="#b984ff" stop-opacity="0"/><stop offset="1" stop-color="#4c27ad" stop-opacity=".42"/>
-  </radialGradient>
-  <path id="star" d="M64 5C74 5 79 20 86 32Q88 36 94 37C109 39 123 39 125 49C128 60 113 69 104 79Q101 82 102 88C104 102 109 117 100 122C92 127 76 116 68 112Q64 110 60 112C50 117 36 127 28 122C19 117 24 102 26 88Q27 82 24 79C15 69 0 60 3 49C5 39 19 39 34 37Q40 36 42 32C49 20 54 5 64 5Z"/>
+  <path id="star" d="M64 6C76 6 80 20 86 31Q88 35 94 36C109 38 122 38 124 50C126 61 114 69 105 78Q102 81 103 88C105 102 108 116 98 121C88 126 76 116 69 113Q64 110 59 113C52 116 40 126 30 121C20 116 23 102 25 88Q26 81 23 78C14 69 2 61 4 50C6 38 19 38 34 36Q40 35 42 31C48 20 52 6 64 6Z"/>
  </defs>
- <use href="#star" fill="url(#velvet)"/>
- <use href="#star" fill="url(#light)"/>
- <path d="M50 29Q59 8 68 14M14 49Q17 46 27 46" fill="none" stroke="#fff" stroke-opacity=".53" stroke-width="5.5" stroke-linecap="round"/>
- <g fill="#ffafd8" opacity=".88"><ellipse cx="32" cy="78" rx="8" ry="4.7"/><ellipse cx="96" cy="78" rx="8" ry="4.7"/></g>
- <path d="M56.5 82 Q64 91 71.5 82" stroke="#332066" stroke-linecap="round" stroke-width="4.5" fill="none"/>
+ <use href="#star" fill="url(#plum)" stroke="#9468e6" stroke-width="2.2"/>
+ <path d="M53 26Q58 15 65 15" fill="none" stroke="#f1e1ff" stroke-opacity=".72" stroke-width="5.5" stroke-linecap="round"/>
+ <g fill="#ffb2d2"><ellipse cx="33" cy="78" rx="9" ry="5.7"/><ellipse cx="95" cy="78" rx="9" ry="5.7"/></g>
+ <ellipse cx="64" cy="76" rx="4.2" ry="4.8" fill="#472a70"/>
+ <path d="M61 78Q64 76 67 78Q64 82 61 78" fill="#f9adc9"/>
 </svg>

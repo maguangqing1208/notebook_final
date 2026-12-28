@@ -1,3 +1,4 @@
+import {generateChat,chatInput} from './dialog-models.mjs';
 import {probeModel,probeProviders} from './model-probe.mjs';
 /** V2 APIs for Cloudflare Worker. Existing auth/workspace data stays unchanged. */
 const uid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,6 +43,24 @@ export async function handleRegistry(request,env,h){
  const anon=getAnon(env);let share=p.match(/^\/api\/registry\/public\/([\da-f-]+)$/i);
  if(m==='GET'&&share){const data=check(await anon.rpc('md_public_manifest',{share_token:mustId(share[1])}));if(!data)throw bad('Share not found or revoked',404);return json(200,data);}
  const {user,token}=await requireUser(request,anon),db=getUserClient(env,token),owner=user.id;
+ if(p==='/api/registry/dialog'&&m==='GET'){
+   const ready=!!(model(env)&&ai(env));
+   return json(200,{model:ready?model(env):null});
+ }
+ if(p==='/api/registry/dialog'&&m==='POST'){
+   const input=await jsonBody(request,320000);
+   if(input?.provider==='workspace'){
+     const id=model(env),client=ai(env);
+     if(!client||!id||input.model!==id)throw bad('工作区模型未连接。',503);
+     const {system,prompt}=chatInput(input);
+     let result;
+     try{result=await client.models.generateContent({model:id,contents:prompt,config:{systemInstruction:system,maxOutputTokens:4096}});}
+     catch{throw bad('工作区模型请求失败。',502);}
+     if(!result?.text?.trim())throw bad('模型未返回文本。',502);
+     return json(200,{text:result.text.slice(0,16000)});
+   }
+   return json(200,await generateChat(input,input?.api_key,fetch,request.signal));
+ }
  if(p==='/api/registry/model-probe'&&m==='GET')return json(200,{enabled:true,providers:probeProviders});
  if(p==='/api/registry/model-probe'&&m==='POST'){
    const b=await jsonBody(request,6000);if(b.consent!==true)throw bad('Explicit consent required for API check');

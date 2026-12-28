@@ -101,7 +101,7 @@ export function setRefreshToken(token: string): void {
   }
 }
 
-export async function apiPost<T>(path: string, body: Record<string, unknown>, withAuth = false): Promise<T> {
+export async function apiPost<T>(path: string, body: Record<string, unknown>, withAuth = false, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -112,7 +112,7 @@ export async function apiPost<T>(path: string, body: Record<string, unknown>, wi
 
   const done = (path.startsWith("/api/ai/") || path === "/api/registry/search" && body.ask === true) ? beginBrandActivity() : () => {};
   try {
-    const response = await fetch(`${apiBase}${path}`, {method:"POST",headers,body:JSON.stringify(body)});
+    const response = await fetch(`${apiBase}${path}`, {method:"POST",headers,body:JSON.stringify(body),signal});
     const result=await parseJsonOrThrow<T>(response,path);
     if(path.startsWith('/api/registry/assets')||path.startsWith('/api/registry/archives'))window.dispatchEvent(new Event('athelenena-storage-changed'));
     return result;

@@ -2,15 +2,17 @@
 :root{color-scheme:light;--ath-bg:#f4f6fa;--ath-sidebar:#fafbfd;--ath-paper:#fff;--ath-line:#e1e6ee;--ath-ink:#202835;--ath-muted:#647186;--ath-accent:#5a5ecf;--ath-soft:#eef0fc}
 html body{background:#f4f6fa!important;color:var(--ath-ink)!important}
 .athelenena-galaxy{background-color:var(--ath-bg);background-image:radial-gradient(ellipse at 83% 0%,#eaeafa 0,transparent 39%),radial-gradient(ellipse at 97% 50%,#e9f2fb 0,transparent 37%),radial-gradient(circle at 88% 11%,#bfc9e6 0 1px,transparent 1.6px),radial-gradient(circle at 96% 27%,#b9c9e8 0 1px,transparent 1.4px)}
-.athelenena-mark{--brand-size:44px;--gaze-x:0%;--gaze-y:0%;--tilt:0deg;width:var(--brand-size);height:var(--brand-size);flex:none;display:inline-block;position:relative;overflow:visible;vertical-align:middle;user-select:none;touch-action:manipulation}
-.ath-star-tilt,.ath-star-spin,.ath-star-spin img{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.ath-star-tilt{transform:rotate(var(--tilt));transition:transform .26s cubic-bezier(.25,.8,.22,1);filter:drop-shadow(0 2px 1.8px #5e2dbd24)}
-.ath-star-spin{transform-origin:50% 52%}
-.ath-star-eye{position:absolute;width:23.4375%;height:23.4375%;top:35.15625%;background:#fff;border-radius:50%;display:grid;place-items:center;overflow:hidden;box-shadow:0 1px 1px #4e248d2e;animation:ath-star-blink 5.9s ease-in-out infinite}
-.ath-star-eye.left{left:23.4375%}.ath-star-eye.right{left:53.125%}
-.ath-star-eye>span{width:71%;height:71%;border-radius:50%;background:radial-gradient(circle at 33% 28%,#fff 0 15%,transparent 19%),radial-gradient(circle at 72% 72%,#ba9efa 0 7%,transparent 10%),linear-gradient(#211545,#432882);transform:translate(var(--gaze-x),var(--gaze-y));transition:transform .1s ease-out}
-@keyframes ath-star-blink{0%,45%,49%,100%{transform:scaleY(1)}47%{transform:scaleY(.06)}}
-@media(prefers-reduced-motion:reduce){.ath-star-eye{animation:none}.ath-star-tilt,.ath-star-eye>span{transition:none}}
+.athelenena-mark{--brand-size:44px;--glance:0%;width:var(--brand-size);height:var(--brand-size);flex:none;display:inline-block;position:relative;vertical-align:middle;user-select:none}
+.ath-plush-star,.ath-plush-star img{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ath-plush-star{transform-origin:50% 68%;filter:drop-shadow(0 2px 1.5px #5c3ba21a)}
+.ath-dot-eye{position:absolute;width:10.6%;height:12.5%;top:45.3%;background:radial-gradient(circle at 33% 27%,#fff 0 9%,transparent 14%),#362350;border-radius:50%;translate:var(--glance) 0;transition:translate .7s ease-out}
+.ath-dot-eye.left{left:27.5%}.ath-dot-eye.right{right:27.5%}
+@media(prefers-reduced-motion:no-preference){
+ .ath-dot-eye{animation:plush-blink 10s ease-in-out infinite}
+ .athelenena-mark[data-running=true] .ath-plush-star{animation:plush-think 3.8s ease-in-out infinite}
+}
+@keyframes plush-blink{0%,73%,76.2%,100%{transform:scaleY(1)}74.6%{transform:scaleY(.12)}}
+@keyframes plush-think{0%,100%{transform:rotate(0deg)}44%,61%{transform:rotate(-6deg) translateY(-2%)}}
 /* Light appearance for existing Tailwind controls, without changing their event handlers or saved user styles. */
 html body :is([class~="bg-slate-950"],[class~="bg-slate-950/5"],[class~="bg-slate-950/10"],[class~="bg-slate-950/15"],[class~="bg-slate-950/20"],[class~="bg-slate-950/25"],[class~="bg-slate-950/30"],[class~="bg-slate-950/35"],[class~="bg-slate-950/40"],[class~="bg-slate-950/50"],[class~="bg-slate-950/55"],[class~="bg-slate-950/60"],[class~="bg-slate-950/65"],[class~="bg-slate-950/70"],[class~="bg-slate-950/75"],[class~="bg-slate-950/80"],[class~="bg-slate-950/85"],[class~="bg-slate-950/90"],[class~="bg-slate-950/95"]){background-color:#ffffff!important}
 html body :is([class~="hover:bg-slate-950"]:hover,[class~="hover:bg-slate-950/5"]:hover,[class~="hover:bg-slate-950/10"]:hover,[class~="hover:bg-slate-950/15"]:hover,[class~="hover:bg-slate-950/20"]:hover,[class~="hover:bg-slate-950/25"]:hover,[class~="hover:bg-slate-950/30"]:hover,[class~="hover:bg-slate-950/35"]:hover,[class~="hover:bg-slate-950/40"]:hover,[class~="hover:bg-slate-950/50"]:hover,[class~="hover:bg-slate-950/55"]:hover,[class~="hover:bg-slate-950/60"]:hover,[class~="hover:bg-slate-950/65"]:hover,[class~="hover:bg-slate-950/70"]:hover,[class~="hover:bg-slate-950/75"]:hover,[class~="hover:bg-slate-950/80"]:hover,[class~="hover:bg-slate-950/85"]:hover,[class~="hover:bg-slate-950/90"]:hover,[class~="hover:bg-slate-950/95"]:hover){background-color:#eaf0f8!important}

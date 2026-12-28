@@ -89,7 +89,7 @@ function Records({data,onChange}:HistoryProps){
 
 type Row=LiveModels['rows'][number];
 const lookup=(id:string)=>providers.find(p=>p.id===id)!;
-const title=(row:Row)=>row.id==='openai'?(row.sources.some(s=>s.source!=='provider-api')?'Codex':'OpenAI API'):lookup(row.id).name.split(' / ')[0];
+const title=(row:Row)=>row.id==='openai'?(row.sources.some(s=>s.source==='codex-cli'||s.source==='demo')?'Codex':'OpenAI API'):lookup(row.id).name.split(' / ')[0];
 const balance=(row:Row)=>row.balances.map(b=>b.total+' '+b.currency).join(' · ');
 const updated=(s:string)=>new Date(s).toLocaleTimeString('zh-CN',{hour12:false});
 function Gauge({window:win,platform,mini=false}:{window:WindowLimit;platform:string;mini?:boolean}){
@@ -114,7 +114,7 @@ export function ModelQuotaStrip({live,onOpen}:{live:LiveModels;onOpen:()=>void})
 }
 
 function ConnectPanel({live}:{live:LiveModels}){
-  const [remember,setRemember]=useState(false);
+  const [remember,setRemember]=useState(false),[code,setCode]=useState('');
   const [probe,setProbe]=useState<Id[]>([]);
   const [selected,setSelected]=useState<Id|' ' >(' ');
   const [key,setKey]=useState(''),[consent,setConsent]=useState(false);
@@ -127,8 +127,17 @@ function ConnectPanel({live}:{live:LiveModels}){
   },[live.demo]);
   const available=probe.filter(id=>!live.sessions.includes(id)&&!live.rows.some(row=>row.id===id&&row.sources.some(s=>s.source==='provider-api')));
   return <div className="live-connect">
+    {!live.dialog.local.length&&<article className="hub-panel">
+      <div className="hub-panel-heading"><h3><KeyRound size={17}/>连接可对话的模型</h3><a className="kb-button" href="/athelenena-connect.mjs" download="athelenena-connect.mjs"><Download size={15}/>下载连接工具</a></div>
+      <p>在已配置模型 API 密钥的电脑上，用 Node.js 18 或更高版本运行下方命令，输入终端显示的临时配对码。密钥留在本机。</p>
+      <pre>node athelenena-connect.mjs --chat={location.origin}</pre>
+      <div className="dialog-pair"><input aria-label="本机配对码" type="password" autoComplete="off" placeholder="临时配对码" value={code} onChange={e=>setCode(e.target.value)}/>
+      <button className="kb-button kb-primary" disabled={live.dialog.connecting||!code.trim()} onClick={()=>{void live.dialog.connect(code);setCode('')}}>{live.dialog.connecting?'连接中…':'配对并识别模型'}</button></div>
+      <details className="live-more"><summary>支持的平台与权限</summary><p>只检查已设置的 OPENAI_API_KEY、ANTHROPIC_API_KEY、GEMINI_API_KEY、XAI_API_KEY 和 DEEPSEEK_API_KEY。允许本页连接本机网络后才能配对。对话前可预览将发送给对应平台的文字，调用可能产生 API 费用。关闭工具即停止连接。</p></details>
+      {live.dialog.message&&<p role="alert" className="hub-feedback error">{live.dialog.message}</p>}
+    </article>}
     <article className="hub-panel">
-      <div className="hub-panel-heading"><h3><Activity size={18}/>本机自动识别</h3>
+      <div className="hub-panel-heading"><h3><Activity size={18}/>仅读取本机额度和模型列表</h3>
         <a className="kb-button" href="/athelenena-connect.mjs" download="athelenena-connect.mjs"><Download size={16}/>下载连接工具</a>
       </div>
       <p>在已登录 Codex 的电脑上，用 Node.js 18 或更高版本运行以下命令。保持工具运行，选择生成的 <code>athelenena-live.json</code> 即可。</p>
@@ -151,7 +160,7 @@ function ConnectPanel({live}:{live:LiveModels}){
       </select>
       {selected!==' '&&available.includes(selected)&&<div className="hub-key">
         <label>API Key<input type="password" autoComplete="off" placeholder="仅在此标签页内存中保留" value={key} onChange={e=>setKey(e.target.value)}/></label>
-        <label className="hub-consent"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>允许本站后端向所选官方 API 发送密钥并每 5 分钟只读检查。断开、刷新页面或退出后清除密钥。</label>
+        <label className="hub-consent"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>允许后端每 5 分钟向所选平台查询模型。对话另行确认，可能产生 API 费用。断开、刷新页面或退出后清除密钥。</label>
         <button className="kb-button kb-primary" disabled={!key.trim()||!consent||live.busy} onClick={()=>{
           const id=selected;const value=key.trim();setKey('');setConsent(false);setSelected(' ');
           void live.connectAPI(id,value);
@@ -168,7 +177,7 @@ function LiveDetails({live,row}:{live:LiveModels;row:Row}){
     <header className="hub-provider-title">
       <span className="hub-provider-icon big" style={{color:p.accent,background:p.accent+'13'}}>{p.letter}</span>
       <div><h2>{title(row)}{row.plan?' · '+row.plan:''}</h2>
-        <p>{live.sample?'模拟连接 · 每 10 秒更新':row.sources.map(s=>s.source==='codex-cli'?'本地 Codex':isSession?'本页 API':'本机 API').join(' / ')} · {updated(row.checkedAt)} 更新</p>
+        <p>{live.sample?'模拟连接 · 每 10 秒更新':row.sources.map(s=>s.source==='codex-cli'?'本地 Codex':s.source==='bridge'?'本机对话':isSession?'本页 API':'本机 API').join(' / ')} · {updated(row.checkedAt)} 更新</p>
       </div>
       {!live.sample&&<a className="kb-button" href={row.windows.length?p.portal:p.api} target="_blank" rel="noreferrer">官方账户 <ExternalLink size={14}/></a>}
     </header>
@@ -206,6 +215,9 @@ export default function ModelHub({live,data,onChange}:HistoryProps&{live:LiveMod
         {(!empty||adding||live.linked)&&!live.sample&&<button className="kb-button kb-primary" onClick={()=>setAdding(!adding)}>{!adding&&<Plus size={15}/>}{adding?'收起':'接入模型'}</button>}
       </div>
     </header>
+    {live.dialog.local.length>0&&<div className="live-link"><span>已配对本机 · {live.dialog.local.length} 个可对话模型</span><button className="kb-button" onClick={live.dialog.disconnect}>断开对话连接</button></div>}
+    {live.dialog.workspace&&<p className="hub-muted">工作区已配置 · {live.dialog.workspace}</p>}
+    {!adding&&live.dialog.message&&<p className="hub-feedback error" role="alert">{live.dialog.message}</p>}
     {live.linked&&<div className="live-link">
       <span>{live.needsPermission?'状态文件需要读取权限':'已选择本机状态文件'}</span>
       {live.needsPermission&&<button className="kb-button" onClick={()=>void live.resume()}>授权重连</button>}
@@ -216,7 +228,7 @@ export default function ModelHub({live,data,onChange}:HistoryProps&{live:LiveMod
     {live.busy&&<p role="status" className="hub-feedback">正在验证连接…</p>}
     {empty&&!adding&&!live.linked&&!live.busy&&<div className="live-empty">
       <BrandMark size={78}/>
-      <h2>还没有接入模型</h2>
+      <h2>{live.dialog.workspace?'工作区对话已启用':'还没有接入模型'}</h2>
       <p>接入后，可用模型和剩余额度会自动更新。</p>
       <button className="kb-button kb-primary" onClick={()=>setAdding(true)}><Plus size={17}/>接入模型</button>
     </div>}

@@ -31,7 +31,9 @@ async function openFeed(file){
 }
 async function run(){
   const args=process.argv.slice(2);
+  if(args.length===1&&args[0].startsWith('--chat='))return runDialog(args[0].slice(7));
   if(args.includes('--help')){
+    console.log('Optional: --chat=https://your-site.example to authorize only this origin to pair with your configured API models. Prompts may incur provider charges.');
     console.log('node athelenena-connect.mjs [--apis | --api-only] [--file=athelenena-live.json]\nDefault: signed-in Codex only. --apis also checks official APIs for configured '+Object.values(vars).join(', ')+'. --api-only skips Codex. No tokens are written. Stop with Ctrl+C.');
     return;
   }

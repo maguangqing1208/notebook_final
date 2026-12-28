@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {useDialogLink} from '../services/dialogLink';
 import {apiPost} from '../services/apiClient';
 import {API_INTERVAL,API_TTL,FEED_TTL,demoReading,liveReading,summarize} from '../services/liveModels.mjs';
 import {fileLink,readModelFile} from '../services/modelFile.mjs';
@@ -23,6 +24,7 @@ export function useLiveModels(ownerId?:string){
   const [localBusy,setLocalBusy]=useState(false);
   const [focus,setFocus]=useState('');
   const sessions=useRef(new Map<string,ApiSession>());
+  const dialog=useDialogLink(demo,remote,sessions,ownerId);
   const link=useRef<Reader|null>(null);
   const serial=useRef(0);
   const mounted=useRef(false);
@@ -140,7 +142,15 @@ export function useLiveModels(ownerId?:string){
     ...remote.filter(r=>!local.some(l=>l.source==='provider-api'&&l.provider===r.provider&&liveReading(l,now))).map(r=>liveReading(r,now,API_TTL)),
     ...(demo&&sample?[demoReading(sample,now)]:[])
   ],now);
-  return {demo,supported,rows,now,busy,localBusy,localStatus,apiStatus,linked,needsPermission,
+  for(const item of dialog.local){
+    let r=rows.find(x=>x.id===item.provider);
+    if(!r){
+      r={id:item.provider,defaultModel:'',plan:'',models:[],windows:[],balances:[],partial:false,checkedAt:new Date(now).toISOString(),sources:[{source:'bridge'}]};
+      rows.push(r);
+    }
+    if(!r.models.includes(item.model))r.models.push(item.model);
+  }
+  return {demo,dialog,supported,rows,now,busy,localBusy,localStatus,apiStatus,linked,needsPermission,
     chooseFile,forget,resume,connectAPI,removeAPI,sessions:[...sessions.current.keys()],focus,setFocus,
     refresh:()=>tick(true),sample,
     toggleSample:()=>{const t=Date.now();setNow(t);setSample(sample?0:t);setFocus('openai');}};

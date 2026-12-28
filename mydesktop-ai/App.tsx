@@ -63,6 +63,7 @@ import { HandwritingCanvas, HandwritingCanvasRef } from './components/Handwritin
 import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
 import { geminiService } from './services/geminiService';
 const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
+import WorkspaceChat, {type ChatRequest} from './components/WorkspaceChat';
 import BrandMark from './components/BrandMark';
 import WorkspaceDrawer, { SlidingDrawer, workspaceItems, type WorkspaceModule } from './components/WorkspaceDrawer';
 import {useLiveModels} from './components/useLiveModels';
@@ -1297,14 +1298,16 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
   const [activeNoteId, setActiveNoteId] = useState<string | null>(seededWorkspace.activeNoteId);
   const [viewMode, setViewMode] = useState<ViewMode>(seededWorkspace.viewMode);
-  const [aiWorkspaceModule, setAiWorkspaceModule] = useState<WorkspaceModule>('knowledge');
+  const [aiWorkspaceModule, setAiWorkspaceModule] = useState<WorkspaceModule>('chat');
+  const [chatRequest,setChatRequest]=useState<ChatRequest|null>(null);
+  const chatActive=viewMode==='settings'&&aiWorkspaceModule==='chat';
   const [workspaceLinkRevision, setWorkspaceLinkRevision] = useState(0);
   const [assetFocus,setAssetFocus]=useState('');
-  const [summaryFocus,setSummaryFocus]=useState('');
   const liveModels=useLiveModels(ownerId);
   const [hubData,setHubData]=useState<HubData>(()=>loadHub(ownerId));
   const updateHub=(data:HubData)=>{setHubData(data);storeHub(ownerId,data);};
-  const openWorkspace=(mode:WorkspaceModule,noteId='')=>{setAssetFocus('');setSummaryFocus(noteId);setAiWorkspaceModule(mode);setViewMode('settings');if(window.innerWidth<768)setSidebarOpen(false);};
+  const openWorkspace=(mode:WorkspaceModule)=>{setAssetFocus('');setAiWorkspaceModule(mode);setViewMode('settings');if(window.innerWidth<768)setSidebarOpen(false);};
+  const askAbout=(ids:string[],prompt='',text='')=>{setChatRequest({ids,prompt,text});openWorkspace('chat');};
   const openAsset=(id:string)=>{setAssetFocus(id);setAiWorkspaceModule('assets');setWorkspaceLinkRevision(n=>n+1);setViewMode('settings');};
 
   useEffect(() => {
@@ -1806,6 +1809,16 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     if(!canStoreWorkspace(next))return false;
     setNotes(next);setExpandedFolders(prev=>new Set([...prev,parentId]));return true;
   };
+
+  const storeCapture=(draft:{title:string;body:string;folderId:string;source_url:string}) => {
+                  if (!folders.some(f => f.id === draft.folderId)) return false;
+                  const id = crypto.randomUUID();
+                  const note: Note = { id, parentId: draft.folderId, title: buildUniqueName(draft.title.trim().slice(0,200), notes.filter(n => n.parentId === draft.folderId).map(n => n.title), t.newNote), content: '<div>'+escapeHtml(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+escapeHtml(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] };
+                  const nextNotes = [note, ...notes];
+                  if (!canStoreWorkspace(nextNotes)) return false;
+                  setNotes(nextNotes); setExpandedFolders(prev => new Set([...prev, draft.folderId]));
+                  setActiveNoteId(id); return id;
+                };
 
   // Task Handlers
   const handleAddTask = (task: ProjectTask) => {
@@ -4637,9 +4650,17 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
       <main className="ath-main flex-1 flex flex-col overflow-hidden relative w-full">
         <header className="ath-topbar no-print h-14 border-b border-slate-900 flex items-center justify-between px-4 md:px-6 bg-slate-950/90 backdrop-blur-xl z-[45]">
-          <div className="flex-1 min-w-0 pl-9 md:pl-0 ath-breadcrumb"><span>{viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===(aiWorkspaceModule==='summary'||aiWorkspaceModule==='archives'?'knowledge':aiWorkspaceModule))?.label||t.aiWorkspace):viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
+          <div className="flex-1 min-w-0 pl-9 md:pl-0 ath-breadcrumb"><span>{viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===(aiWorkspaceModule==='archives'?'knowledge':aiWorkspaceModule))?.label||t.aiWorkspace):viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
 
           <div className="flex items-center gap-2 pl-2 flex-shrink-0 bg-slate-950 shadow-[-10px_0_20px_#020617]">
+            {!chatActive&&<button className="chat-shortcut" type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{
+              if(viewMode==='notes'&&activeNote){
+                const sel=window.getSelection();
+                const text=sel&&editorRef.current?.contains(sel.anchorNode)&&editorRef.current?.contains(sel.focusNode)?sel.toString().trim():'';
+                askAbout(text?[]:['note:'+activeNote.id],'',text);
+              }else if(viewMode==='timeline'&&tasks.length)askAbout(tasks.map(t=>'task:'+t.id));
+              else openWorkspace('chat');
+            }}>{lang.startsWith('zh')?'问 AI':'Ask AI'}</button>}
             <div ref={searchRef} className="relative">
               <button
                 type="button"
@@ -4722,6 +4743,9 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         </header>
 
         <div className="flex-1 overflow-hidden p-2 md:p-6 relative">
+          <WorkspaceChat key={ownerId} active={chatActive} request={chatRequest} live={liveModels} notes={notes} tasks={tasks}
+            folders={folders} notebooks={notebooks} current={activeNoteId} onModels={()=>openWorkspace('models')}
+            onCapture={storeCapture} onOpenNote={id=>{setActiveNoteId(id);setViewMode('notes');}} onOpenAsset={openAsset}/>
           {viewMode === 'notes' && activeNote ? (
             <div className="h-full flex flex-col gap-4 relative">
               <div className={`flex-1 flex flex-col bg-slate-950 rounded-[20px] md:rounded-[32px] border border-slate-900 overflow-hidden shadow-2xl relative`}>
@@ -5044,15 +5068,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             </Suspense>
           ) : viewMode === 'settings' ? (
               <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{t.loading}</div>}>
-                {aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} initialSummaryNoteId={summaryFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} summaryTitle={t.aiWorkspaceMagicSummary} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
-                  if (!folders.some(f => f.id === draft.folderId)) return false;
-                  const id = crypto.randomUUID();
-                  const note: Note = { id, parentId: draft.folderId, title: buildUniqueName(draft.title.trim().slice(0,200), notes.filter(n => n.parentId === draft.folderId).map(n => n.title), t.newNote), content: '<div>'+escapeHtml(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+escapeHtml(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] };
-                  const nextNotes = [note, ...notes];
-                  if (!canStoreWorkspace(nextNotes)) return false;
-                  setNotes(nextNotes); setExpandedFolders(prev => new Set([...prev, draft.folderId]));
-                  setActiveNoteId(id); return id;
-                }} />}
+                {aiWorkspaceModule==='chat'?null:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={storeCapture} onAsk={askAbout} />}
               </Suspense>
           ) : <div className="h-full flex items-center justify-center text-slate-800"><Book size={120} className="opacity-10 animate-pulse" /></div>}
         </div>
