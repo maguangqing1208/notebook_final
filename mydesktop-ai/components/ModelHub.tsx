@@ -1,6 +1,9 @@
+import BrandMark from './BrandMark';
+import {remaining} from '../services/liveModels.mjs';
+import type {LiveModels} from './useLiveModels';
 import React,{useEffect,useState} from 'react';
 import {Activity,Check,Clock3,ExternalLink,KeyRound,Plus,RefreshCw,Upload,Download,AlertCircle,X} from 'lucide-react';
-import {apiGet,apiPost} from '../services/apiClient';
+import {apiGet} from '../services/apiClient';
 const providers=[
  {id:'openai',name:'ChatGPT / Codex',letter:'O',accent:'#167d72',portal:'https://chatgpt.com/',api:'https://platform.openai.com/usage',hint:'在 ChatGPT 设置 → Usage 查看共享额度，或使用本地 Codex 快照。'},
  {id:'anthropic',name:'Claude / Claude Code',letter:'C',accent:'#c07b51',portal:'https://claude.ai/settings/usage',api:'https://platform.claude.com/',hint:'Claude 会员用量与 Claude API 账单分别管理。可记录官方 Usage 或 /usage 数据。'},
@@ -54,35 +57,185 @@ function resetText(w:WindowLimit,now:number){
  return mins+' 分钟后重置';
 }
 function useClock(){const [now,setNow]=useState(Date.now);useEffect(()=>{const i=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(i)},[]);return now;}
-export function ModelQuotaStrip({data,onOpen}:{data:HubData;onOpen:()=>void}){
- const now=useClock();const readings=providers.map(p=>({p,m:data.memberships[p.id]})).filter(x=>x.m&&x.m.windows.length).slice(0,3);
- return <button type="button" className="hub-strip" onClick={onOpen}><div><Activity size={14}/><strong>模型额度</strong><span>管理</span></div>{!readings.length?<small>尚未记录会员额度</small>:readings.map(({p,m})=>{const w=m!.windows.reduce((a,b)=>b.usedPercent>a.usedPercent?b:a);const stale=expired(m!,w,now);return <div className="hub-strip-row" key={p.id}><span>{p.name.split(' / ')[0]}{m!.source==='demo'?' · 演示':''}</span><span data-warning={!stale&&w.usedPercent>=80}>{stale?'待更新':Math.max(0,Math.round(100-w.usedPercent))+'% 剩余'}</span><span className="hub-strip-line"><i data-warning={w.usedPercent>=80} style={{width:w.usedPercent+'%',opacity:stale ? 0.4 : 1}}/></span></div>})}</button>;
-}
 function localInput(isoValue:string|null){if(!isoValue)return '';const d=new Date(isoValue);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
 type EditWindow={label:string;used:string;reset:string};
 const blankWindow=():EditWindow=>({label:'5 小时',used:'',reset:''});
-export default function ModelHub({data,onChange}:{data:HubData;onChange:(data:HubData)=>void}){
- const [selected,setSelected]=useState<Id>('openai'),[editing,setEditing]=useState(false),[plan,setPlan]=useState(''),[wins,setWins]=useState<EditWindow[]>([blankWindow()]),[error,setError]=useState(''),[info,setInfo]=useState(''),[key,setKey]=useState(''),[consent,setConsent]=useState(false),[probe,setProbe]=useState<{enabled:boolean;providers:Id[]}|null>(null),[busy,setBusy]=useState(false);
- const now=useClock();const p=providers.find(x=>x.id===selected)!,m=data.memberships[selected],a=data.api[selected];
- const demo=!!document.getElementById('preview-bar');
- useEffect(()=>{apiGet<{enabled:boolean;providers:Id[]}>('/api/registry/model-probe',true).then(setProbe).catch(()=>setProbe({enabled:false,providers:[]}));},[]);
- const choose=(id:Id)=>{setSelected(id);setEditing(false);setKey('');setConsent(false);setError('');setInfo('');};
+type HistoryProps={data:HubData;onChange:(data:HubData)=>void};
+function Records({data,onChange}:HistoryProps){
+ const [selected,setSelected]=useState<Id>(()=>providers.find(v=>data.memberships[v.id]||data.api[v.id])?.id||'openai');
+ const [editing,setEditing]=useState(false),[plan,setPlan]=useState(''),[wins,setWins]=useState<EditWindow[]>([blankWindow()]),[error,setError]=useState(''),[info,setInfo]=useState('');
+ const now=useClock(),m=data.memberships[selected],a=data.api[selected];
+ const choose=(id:Id)=>{setSelected(id);setEditing(false);setError('');setInfo('');};
  const openEdit=()=>{setPlan(m?.plan||'');setWins(m?.windows.length?m.windows.map(w=>({label:w.label,used:String(w.usedPercent),reset:localInput(w.resetsAt)})):[blankWindow(),{label:'每周',used:'',reset:''}]);setEditing(true);setError('');};
  const save=()=>{try{const windows=wins.filter(w=>w.used.trim()!=='').map(w=>({label:w.label,usedPercent:Number(w.used),resetsAt:w.reset?new Date(w.reset).toISOString():null}));const record=normalize({schema:'athelenena.usage/v1',provider:selected,plan,checkedAt:new Date().toISOString(),source:'manual',windows});onChange({...data,memberships:{...data.memberships,[selected]:record}});setEditing(false);setError('');setInfo('已保存手动记录，不代表实时连接。');}catch(e){setError(e instanceof Error?e.message:'保存失败')}};
  const importFile=async(file:File)=>{try{if(file.size>50000)throw Error('额度快照最大 50 KB');const record=normalize(JSON.parse(await file.text()),true);const previous=data.memberships[record.provider];if(previous&&Date.parse(previous.checkedAt)>Date.parse(record.checkedAt)&&!confirm('这份快照比当前记录更旧，是否仍要替换？'))return;onChange({...data,memberships:{...data.memberships,[record.provider]:record}});choose(record.provider);setInfo('已导入额度快照。该数据是上次采集值，不是实时同步。');}catch(e){setError(e instanceof Error?e.message:'导入失败')}};
- const check=async()=>{if(!key||!consent||demo||!probe?.enabled||!probe.providers.includes(selected))return;const provider=selected,ephemeral=key.trim();setKey('');setConsent(false);setBusy(true);setError('');setInfo('');try{const reading=normalizeApi(await apiPost('/api/registry/model-probe',{provider,api_key:ephemeral,consent:true},true));if(reading.provider!==provider)throw Error('模型平台返回不匹配');onChange({...data,api:{...data.api,[provider]:reading}});setInfo('API 只读检查成功。已移除页面中的密钥。');}catch(e){setError(e instanceof Error?e.message:'连接检查失败');}finally{setBusy(false);}};
- const sample=()=>{const record:Membership={schema:'athelenena.usage/v1',provider:'openai',plan:'示例计划（非你的会员）',checkedAt:new Date().toISOString(),source:'demo',windows:[{label:'5 小时',usedPercent:36,resetsAt:new Date(Date.now()+2*3600000).toISOString()},{label:'每周',usedPercent:82,resetsAt:new Date(Date.now()+3*86400000).toISOString()}]};if(data.memberships.openai&&!confirm('覆盖当前 OpenAI 本机记录为虚拟示例？'))return;onChange({...data,memberships:{...data.memberships,openai:record}});choose('openai');};
- return <section className="hub-page"><header className="kb-header"><div><h1>模型与额度</h1><p>会员使用情况 · API 连接 · 重置时间</p></div><div className="kb-actions"><label className="kb-button kb-upload"><Upload size={15}/>导入额度快照<input type="file" aria-label="导入额度快照" accept=".json,application/json" onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void importFile(f)}}/></label>{demo&&<button className="kb-button" onClick={sample}>查看虚拟示例</button>}</div></header>
-  <div className="hub-layout"><aside className="hub-providers"><h2>模型平台</h2>{providers.map(v=>{const reading=data.memberships[v.id],api=data.api[v.id];const warning=reading?.windows.some(w=>w.usedPercent>=80&&!expired(reading,w,now));return <button key={v.id} disabled={busy} data-active={selected===v.id} onClick={()=>choose(v.id)}><span className="hub-provider-icon" style={{color:v.accent,background:v.accent+'13'}}>{v.letter}</span><div><strong>{v.name}</strong><small>{reading?reading.source==='demo'?'虚拟示例':src(reading):api?'API 已检查':'未记录'}</small></div>{warning&&<AlertCircle size={16} color="#bc7a28"/>}</button>})}</aside>
-  <div className="hub-content"><article className="hub-panel"><header className="hub-provider-title"><span className="hub-provider-icon big" style={{color:p.accent,background:p.accent+'13'}}>{p.letter}</span><div><h2>{p.name}</h2><p>{m?.plan||'未记录会员计划'}</p></div><a className="kb-button" href={p.portal} target="_blank" rel="noreferrer">官方账户 <ExternalLink size={14}/></a></header>
-   <div className="hub-panel-heading"><h3><Activity size={17}/>个人会员额度</h3><button className="kb-button" disabled={busy} onClick={editing?()=>setEditing(false):openEdit}>{editing?'取消':'记录 / 更新'}</button></div>
-   {m&&<p className="hub-source">{src(m)} · {formatTime(m.checkedAt)}{m.source==='demo'?' · 不代表实际会员数据':''}</p>}
-   {editing?<div className="hub-edit"><label>会员计划（可选）<input placeholder="如 Plus / Pro / Max" value={plan} maxLength={80} onChange={e=>setPlan(e.target.value)}/></label>{wins.map((w,i)=><div className="hub-edit-window" key={i}><label>额度窗口<input aria-label={'窗口 '+(i+1)} maxLength={48} value={w.label} onChange={e=>setWins(prev=>prev.map((x,j)=>j===i?{...x,label:e.target.value}:x))}/></label><label>已使用 %<input type="number" min="0" max="100" step="any" aria-label={'已使用百分比 '+(i+1)} value={w.used} placeholder="未知" onChange={e=>setWins(prev=>prev.map((x,j)=>j===i?{...x,used:e.target.value}:x))}/></label><label>重置时间<input type="datetime-local" aria-label={'重置时间 '+(i+1)} value={w.reset} onChange={e=>setWins(prev=>prev.map((x,j)=>j===i?{...x,reset:e.target.value}:x))}/></label><button type="button" title="移除窗口" className="kb-icon" onClick={()=>setWins(prev=>prev.filter((_,j)=>j!==i))}><X size={16}/></button></div>)}<div className="kb-actions"><button className="kb-button" disabled={wins.length>=8} onClick={()=>setWins(prev=>[...prev,{label:'每日',used:'',reset:''}])}><Plus size={15}/>添加窗口</button><button className="kb-button kb-primary" onClick={save}>保存记录</button></div></div>:m?.windows.length?<div className="hub-windows">{m.windows.map((w,i)=>{const stale=expired(m,w,now);return <div className="hub-meter" key={i} data-stale={stale}><div><strong>{w.label}</strong><span data-warning={!stale&&w.usedPercent>=80}>{stale?'待更新':(100-w.usedPercent).toFixed(w.usedPercent%1?1:0)+'% 剩余'}</span></div><div className="hub-progress"><i data-warning={w.usedPercent>=80} style={{width:w.usedPercent+'%'}}/></div><small><Clock3 size={13}/>{resetText(w,now)} · 上次使用 {w.usedPercent}%</small>{!stale&&w.usedPercent>=80&&<small className="hub-warning">已接近额度上限</small>}</div>})}</div>:<div className="hub-empty"><Activity size={25}/><strong>尚未读取额度</strong><p>从官方账户查看，手动记录或导入快照。未知不等于 0%。</p></div>}
-   {selected==='openai'&&<details className="kb-optional"><summary>读取已登录的本地 Codex 会员额度</summary><p>在安装并登录 Codex CLI 的电脑运行下方脚本。脚本仅调用官方只读 account/rateLimits/read，不读取或上传登录凭据；生成的 JSON 文件可在本页导入。</p><a className="kb-button" href="/athelenena-codex-quota.mjs" download><Download size={14}/>下载本地读取脚本</a><pre>node athelenena-codex-quota.mjs</pre><p>生成 athelenena-codex-quota.json；如文件已存在，请指定一个新文件名。需 Node.js 18+ 和 PATH 中的 Codex CLI。</p></details>}
-   <p className="hub-muted">{p.hint}</p>
-  </article><article className="hub-panel"><div className="hub-panel-heading"><h3><KeyRound size={17}/>API 连接与余额</h3><a className="kb-button" href={p.api} target="_blank" rel="noreferrer">API 控制台 <ExternalLink size={14}/></a></div>
-   {a?<div className="hub-api-result"><p><Check size={15}/> API 只读检查 · {formatTime(a.checkedAt)}（历史结果）</p>{a.balances?.map(b=><p key={b.currency}>API 余额：<strong>{b.total} {b.currency}</strong></p>)}{a.models&&<details><summary>已返回 {a.count} 个模型{a.partial?'（本页）':''}</summary><div className="hub-model-names">{a.models.map((n,i)=><span key={i}>{n}</span>)}</div></details>}</div>:<p className="hub-muted">未检查 API。API 余额和会员额度相互独立。</p>}
-   {!demo&&probe?.enabled&&probe.providers.includes(selected)?<div className="hub-key"><label>临时 API Key<input autoComplete="off" type="password" placeholder="仅用于本次只读检查" value={key} onChange={e=>setKey(e.target.value)}/></label><label className="hub-consent"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>同意本站后端仅将此密钥发送到所选官方 API，进行只读检查；不保存密钥。</label><button className="kb-button kb-primary" disabled={!key.trim()||!consent||busy} onClick={()=>void check()}><RefreshCw size={15}/>{busy?'检查中…':'检查 API'}</button></div>:<p className="hub-muted">{demo?'Demo 不接收真实密钥。正式部署可使用支持的平台进行只读 API 检查。':'此平台暂无内置 API 检查适配器，请使用官方控制台。'}</p>}
-  </article>{error&&<div className="hub-feedback error" role="alert">{error}</div>}{info&&<p className="hub-feedback" role="status">{info}</p>}<p className="hub-muted">个人额度快照和 API 检查结果仅保存于当前用户的本机浏览器，不同步登录信息。过期快照不会自动归零。{m&&<button type="button" onClick={()=>{const membership={...data.memberships};delete membership[selected];onChange({...data,memberships:membership});setEditing(false);setInfo('已清除本机额度记录。')}}>清除该会员记录</button>}</p></div></div>
- </section>;
+ return <div className="hub-panel hub-records">
+  <div className="hub-panel-heading">
+   <label>本机历史记录<select aria-label="历史记录平台" value={selected} onChange={e=>choose(e.target.value as Id)}>{providers.map(v=><option key={v.id} value={v.id}>{v.name}{data.memberships[v.id]||data.api[v.id]?' · 有记录':''}</option>)}</select></label>
+   <div className="kb-actions"><label className="kb-button kb-upload"><Upload size={15}/>导入快照<input type="file" aria-label="导入额度快照" accept=".json,application/json" onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void importFile(f)}}/></label>
+   <button className="kb-button" onClick={editing?()=>setEditing(false):openEdit}>{editing?'取消':'手动记录'}</button></div>
+  </div>
+  <p className="hub-muted">仅保存在当前浏览器。手动记录和普通快照不会建立连接，也不会显示在左下角。</p>
+  {m&&<p className="hub-source">{m.plan} · {src(m)} · {formatTime(m.checkedAt)}</p>}
+   {editing?<div className="hub-edit"><label>会员计划（可选）<input placeholder="如 Plus / Pro / Max" value={plan} maxLength={80} onChange={e=>setPlan(e.target.value)}/></label>{wins.map((w,i)=><div className="hub-edit-window" key={i}><label>额度窗口<input aria-label={'窗口 '+(i+1)} maxLength={48} value={w.label} onChange={e=>setWins(prev=>prev.map((x,j)=>j===i?{...x,label:e.target.value}:x))}/></label><label>已使用 %<input type="number" min="0" max="100" step="any" aria-label={'已使用百分比 '+(i+1)} value={w.used} placeholder="未知" onChange={e=>setWins(prev=>prev.map((x,j)=>j===i?{...x,used:e.target.value}:x))}/></label><label>重置时间<input type="datetime-local" aria-label={'重置时间 '+(i+1)} value={w.reset} onChange={e=>setWins(prev=>prev.map((x,j)=>j===i?{...x,reset:e.target.value}:x))}/></label><button type="button" title="移除窗口" className="kb-icon" onClick={()=>setWins(prev=>prev.filter((_,j)=>j!==i))}><X size={16}/></button></div>)}<div className="kb-actions"><button className="kb-button" disabled={wins.length>=8} onClick={()=>setWins(prev=>[...prev,{label:'每日',used:'',reset:''}])}><Plus size={15}/>添加窗口</button><button className="kb-button kb-primary" onClick={save}>保存记录</button></div></div>:m?.windows.map((w,i)=><p className="hub-muted" key={i}>{w.label} · 上次剩余 {remaining(w)}% · {expired(m,w,now)?'已过期':resetText(w,now)}</p>)}
+ {a&&<p className="hub-muted">上次 API 检查 · {formatTime(a.checkedAt)} {a.models?.join(' · ')} {a.balances?.map(b=>b.total+' '+b.currency).join(' / ')}</p>}
+ {error&&<p role="alert" className="hub-feedback error">{error}</p>}{info&&<p role="status" className="hub-feedback">{info}</p>}
+ {(m||a)&&<div><button className="kb-button" onClick={()=>{
+  const memberships={...data.memberships},api={...data.api};
+  delete memberships[selected];delete api[selected];onChange({memberships,api});setEditing(false);setInfo('已清除所选记录。');
+ }}>清除该平台的历史记录</button></div>}
+ </div>;
+}
+
+type Row=LiveModels['rows'][number];
+const lookup=(id:string)=>providers.find(p=>p.id===id)!;
+const title=(row:Row)=>row.id==='openai'?(row.sources.some(s=>s.source!=='provider-api')?'Codex':'OpenAI API'):lookup(row.id).name.split(' / ')[0];
+const balance=(row:Row)=>row.balances.map(b=>b.total+' '+b.currency).join(' · ');
+const updated=(s:string)=>new Date(s).toLocaleTimeString('zh-CN',{hour12:false});
+function Gauge({window:win,platform,mini=false}:{window:WindowLimit;platform:string;mini?:boolean}){
+  const pct=remaining(win);
+  return <span className={mini?'hub-strip-line':'hub-progress'} role="progressbar" aria-valuemin={0}
+    aria-valuemax={100} aria-valuenow={pct} aria-label={platform+' '+win.label+' 剩余额度'}>
+    <i data-warning={pct<=20} style={{width:pct+'%'}}/>
+  </span>;
+}
+export function ModelQuotaStrip({live,onOpen}:{live:LiveModels;onOpen:()=>void}){
+  if(!live.rows.length)return null;
+  return <section className="hub-strip" aria-label="模型额度">
+    <button type="button" className="live-strip-heading" onClick={onOpen}><Activity size={15}/><strong>剩余额度</strong><span>{live.sample?'模拟 · ':''}管理</span></button>
+    <div className="live-strip-list">{live.rows.map(row=><button type="button" key={row.id}
+     className="live-strip-item" onClick={()=>{live.setFocus(row.id);onOpen();}}>
+      {row.windows.length?row.windows.map((w,i)=><span key={i} className="hub-strip-row" title={resetText(w,live.now)}>
+        <span>{title(row)} · {w.label}</span><span data-warning={remaining(w)<=20}>{remaining(w)}%</span>
+        <Gauge window={w} platform={title(row)} mini/>
+      </span>):<span className="hub-strip-row"><span>{title(row)}</span><span>{balance(row)||row.models.length+' 个模型'}</span></span>}
+    </button>)}</div>
+  </section>;
+}
+
+function ConnectPanel({live}:{live:LiveModels}){
+  const [remember,setRemember]=useState(false);
+  const [probe,setProbe]=useState<Id[]>([]);
+  const [selected,setSelected]=useState<Id|' ' >(' ');
+  const [key,setKey]=useState(''),[consent,setConsent]=useState(false);
+  useEffect(()=>{
+    if(live.demo)return;
+    let stop=false;
+    apiGet<{enabled:boolean;providers:Id[]}>('/api/registry/model-probe',true)
+      .then(r=>{if(!stop&&r.enabled&&Array.isArray(r.providers))setProbe(r.providers.filter(isProvider));}).catch(()=>{});
+    return()=>{stop=true;};
+  },[live.demo]);
+  const available=probe.filter(id=>!live.sessions.includes(id)&&!live.rows.some(row=>row.id===id&&row.sources.some(s=>s.source==='provider-api')));
+  return <div className="live-connect">
+    <article className="hub-panel">
+      <div className="hub-panel-heading"><h3><Activity size={18}/>本机自动识别</h3>
+        <a className="kb-button" href="/athelenena-connect.mjs" download="athelenena-connect.mjs"><Download size={16}/>下载连接工具</a>
+      </div>
+      <p>在已登录 Codex 的电脑上，用 Node.js 18 或更高版本运行以下命令。保持工具运行，选择生成的 <code>athelenena-live.json</code> 即可。</p>
+      <pre>node athelenena-connect.mjs</pre>
+      <div className="kb-actions">
+       {live.supported?<button className="kb-button kb-primary" disabled={live.localBusy} onClick={()=>void live.chooseFile(remember)}>{live.linked?'更换状态文件':'选择状态文件'}</button>:<span className="hub-muted">请在支持文件授权的桌面版 Chrome 或 Edge 中独立打开此网站。</span>}
+       {live.supported&&!live.demo&&<label className="hub-consent"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>在这台设备记住文件授权</label>}
+      </div>
+      <p className="hub-muted">本机约每分钟更新一次，网页仅读取所选状态文件。关闭工具即可停止采集。</p>
+      <details className="live-more"><summary>同时识别本机配置的模型 API</summary>
+        <p>加上 <code>--apis</code> 后，工具只使用已设置的环境变量向对应官方平台发送只读请求。单独检测 API 可改用 <code>--api-only</code>。</p>
+        <pre>node athelenena-connect.mjs --apis</pre>
+        <p>支持 OPENAI_API_KEY、ANTHROPIC_API_KEY、GEMINI_API_KEY、XAI_API_KEY 和 DEEPSEEK_API_KEY。密钥不写入状态文件。API 模型列表或余额与个人会员额度分开显示。</p>
+      </details>
+    </article>
+    {!live.demo&&available.length>0&&<article className="hub-panel"><div className="hub-panel-heading"><h3><KeyRound size={17}/>本标签页接入 API</h3></div>
+      <select aria-label="选择 API 平台" value={selected} onChange={e=>{setSelected(e.target.value as Id);setConsent(false);setKey('');}}>
+        <option value=" ">选择 API 平台</option>
+        {available.map(id=><option key={id} value={id}>{lookup(id).name}</option>)}
+      </select>
+      {selected!==' '&&available.includes(selected)&&<div className="hub-key">
+        <label>API Key<input type="password" autoComplete="off" placeholder="仅在此标签页内存中保留" value={key} onChange={e=>setKey(e.target.value)}/></label>
+        <label className="hub-consent"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>允许本站后端向所选官方 API 发送密钥并每 5 分钟只读检查。断开、刷新页面或退出后清除密钥。</label>
+        <button className="kb-button kb-primary" disabled={!key.trim()||!consent||live.busy} onClick={()=>{
+          const id=selected;const value=key.trim();setKey('');setConsent(false);setSelected(' ');
+          void live.connectAPI(id,value);
+        }}>验证并接入</button>
+      </div>}
+    </article>}
+  </div>;
+}
+function LiveDetails({live,row}:{live:LiveModels;row:Row}){
+  const p=lookup(row.id),[q,setQ]=useState('');
+  const found=row.models.filter(id=>id.toLowerCase().includes(q.trim().toLowerCase()));
+  const isSession=live.sessions.includes(row.id);
+  return <article className="hub-panel live-details">
+    <header className="hub-provider-title">
+      <span className="hub-provider-icon big" style={{color:p.accent,background:p.accent+'13'}}>{p.letter}</span>
+      <div><h2>{title(row)}{row.plan?' · '+row.plan:''}</h2>
+        <p>{live.sample?'模拟连接 · 每 10 秒更新':row.sources.map(s=>s.source==='codex-cli'?'本地 Codex':isSession?'本页 API':'本机 API').join(' / ')} · {updated(row.checkedAt)} 更新</p>
+      </div>
+      {!live.sample&&<a className="kb-button" href={row.windows.length?p.portal:p.api} target="_blank" rel="noreferrer">官方账户 <ExternalLink size={14}/></a>}
+    </header>
+    {row.windows.length>0&&<><h3>会员剩余额度</h3><div className="hub-windows">{row.windows.map((w,i)=>
+      <div className="hub-meter" key={i}><div><strong>{w.label}</strong><span data-warning={remaining(w)<=20}>{remaining(w)}%</span></div>
+        <Gauge window={w} platform={title(row)}/><small><Clock3 size={14}/>{resetText(w,live.now)}</small>
+      </div>)}</div></>}
+    {row.balances.length>0&&<div className="hub-api-result">API 余额 <strong>{balance(row)}</strong></div>}
+    {row.models.length>0&&<div className="live-inventory">
+      <div className="hub-panel-heading"><h3>可用模型 · {row.models.length}{row.partial?'（部分）':''}</h3>
+        {row.models.length>8&&<input aria-label="筛选已接入模型" placeholder="搜索模型名称" value={q} onChange={e=>setQ(e.target.value)}/>}
+      </div>
+      <div className="hub-model-names">{found.map(name=><span key={name}>{name}{row.defaultModel===name?' · 默认':''}</span>)}
+        {!found.length&&<p className="hub-muted">没有匹配的模型</p>}
+      </div>
+    </div>}
+    {!row.windows.length&&<p className="hub-muted">当前连接没有返回会员额度百分比。</p>}
+    {isSession&&<div><button className="kb-button" onClick={()=>live.removeAPI(row.id)}>断开此 API</button></div>}
+  </article>;
+}
+
+export default function ModelHub({live,data,onChange}:HistoryProps&{live:LiveModels}){
+  const {rows}=live;
+  const active=rows.find(row=>row.id===live.focus)||rows[0];
+  const [adding,setAdding]=useState(false),[history,setHistory]=useState(false);
+  useEffect(()=>{if(rows.length)setAdding(false);},[rows.length]);
+  const empty=!rows.length;
+  const [refreshMessage,setRefreshMessage]=useState('');
+  return <section className="hub-page">
+    <header className="kb-header">
+      <div><h1>模型与额度</h1>{!empty&&<p>{live.sample?'模拟数据，仅用于预览':rows.length+' 个平台已接入 · 自动更新'}</p>}</div>
+      <div className="kb-actions">
+        {!empty&&!live.sample&&<button className="kb-button" disabled={live.busy||live.localBusy} onClick={()=>{live.refresh();setRefreshMessage('已请求刷新 · '+updated(new Date().toISOString()));}}><RefreshCw size={15}/>刷新</button>}
+        {live.demo&&(live.sample||(!live.linked&&empty))&&<button className="kb-button" onClick={live.toggleSample}>{live.sample?'结束模拟':'体验模拟接入'}</button>}
+        {(!empty||adding||live.linked)&&!live.sample&&<button className="kb-button kb-primary" onClick={()=>setAdding(!adding)}>{!adding&&<Plus size={15}/>}{adding?'收起':'接入模型'}</button>}
+      </div>
+    </header>
+    {live.linked&&<div className="live-link">
+      <span>{live.needsPermission?'状态文件需要读取权限':'已选择本机状态文件'}</span>
+      {live.needsPermission&&<button className="kb-button" onClick={()=>void live.resume()}>授权重连</button>}
+      <button className="kb-button" onClick={live.forget}>断开本机连接</button>
+    </div>}
+    {(live.localStatus||live.apiStatus)&&<p role="status" className="hub-feedback error">{live.localStatus||live.apiStatus}</p>}
+    {live.apiStatus&&live.sessions.filter(id=>!rows.some(row=>row.id===id)).map(id=><button className="kb-button" key={id} onClick={()=>live.removeAPI(id)}>停止重试并清除密钥</button>)}
+    {live.busy&&<p role="status" className="hub-feedback">正在验证连接…</p>}
+    {empty&&!adding&&!live.linked&&!live.busy&&<div className="live-empty">
+      <BrandMark size={78}/>
+      <h2>还没有接入模型</h2>
+      <p>接入后，可用模型和剩余额度会自动更新。</p>
+      <button className="kb-button kb-primary" onClick={()=>setAdding(true)}><Plus size={17}/>接入模型</button>
+    </div>}
+    {adding&&!live.sample&&<ConnectPanel live={live}/>}
+    {active&&<div className="hub-layout">
+      <aside className="hub-providers"><h2>{live.sample?'模拟连接':'已接入'}</h2>{rows.map(row=>{
+        const v=lookup(row.id);
+        return <button key={row.id} data-active={active.id===row.id} onClick={()=>live.setFocus(row.id)}>
+          <span className="hub-provider-icon" style={{color:v.accent,background:v.accent+'13'}}>{v.letter}</span>
+          <div><strong>{title(row)}</strong><small>{row.models.length?row.models.length+' 个模型':row.balances.length?'API 余额':'会员额度'}</small></div>
+          {row.windows.some(w=>remaining(w)<=20)&&<AlertCircle size={17} color="#b96b1b"/>}
+        </button>;
+      })}</aside>
+      <LiveDetails key={active.id} live={live} row={active}/>
+    </div>}
+    {refreshMessage&&!empty&&!live.sample&&<p role="status" className="hub-muted">{refreshMessage}</p>}
+    <details className="live-history" onToggle={e=>setHistory(e.currentTarget.open)}>
+      <summary>历史记录与快照</summary>
+      {history&&<Records data={data} onChange={onChange}/>}
+    </details>
+  </section>;
 }

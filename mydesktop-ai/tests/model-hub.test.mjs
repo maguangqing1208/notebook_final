@@ -6,10 +6,11 @@ import {handleRegistry} from '../registry.mjs';
 test('model API checks are read-only, fixed destinations, never expose the key or invent membership quotas',async()=>{
  const key='test-key-example';
  const result=await probeModel('deepseek',key,async(url,opts)=>{
+  if(url==='https://api.deepseek.com/models')return Response.json({data:[{id:'deepseek-example'}]});
   assert.equal(url,'https://api.deepseek.com/user/balance');assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');assert.equal(opts.headers.Authorization,'Bearer '+key);
   return Response.json({balance_infos:[{currency:'CNY',total_balance:'18.50',secret:key}],is_available:true});
  });
- assert.deepEqual(result.balances,[{currency:'CNY',total:'18.50'}]);assert.doesNotMatch(JSON.stringify(result),/test-key-example|membership|usedPercent/);
+ assert.deepEqual(result.models,['deepseek-example']);assert.deepEqual(result.balances,[{currency:'CNY',total:'18.50'}]);assert.doesNotMatch(JSON.stringify(result),/test-key-example|membership|usedPercent/);
  await assert.rejects(probeModel('https://evil.invalid',key,()=>{throw Error('must not call')}),/Unsupported/);
  await assert.rejects(probeModel('openai',key,async()=>new Response('secret '+key,{status:401})),/rejected/);
 });

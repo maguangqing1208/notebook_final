@@ -1,17 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="athelenena purple robot">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="athelenena">
  <defs>
-  <linearGradient id="body" x1=".15" y1=".08" x2=".91" y2=".95">
-   <stop stop-color="#a477ff"/><stop offset=".38" stop-color="#9361f7"/><stop offset="1" stop-color="#7547df"/>
+  <linearGradient id="velvet" x1=".28" y1="0" x2=".63" y2="1">
+   <stop stop-color="#c092ff"/><stop offset=".44" stop-color="#9561fc"/><stop offset="1" stop-color="#6642dd"/>
   </linearGradient>
-  <radialGradient id="shine" cx=".26" cy=".16" r=".78">
-   <stop stop-color="#d5bbff" stop-opacity=".38"/><stop offset=".65" stop-color="#ac8aff" stop-opacity=".04"/><stop offset="1" stop-color="#552bbc" stop-opacity=".16"/>
+  <radialGradient id="light" cx=".41" cy=".29" r=".74">
+   <stop stop-color="#ede0ff" stop-opacity=".22"/><stop offset=".65" stop-color="#b984ff" stop-opacity="0"/><stop offset="1" stop-color="#4c27ad" stop-opacity=".42"/>
   </radialGradient>
+  <path id="star" d="M64 5C74 5 79 20 86 32Q88 36 94 37C109 39 123 39 125 49C128 60 113 69 104 79Q101 82 102 88C104 102 109 117 100 122C92 127 76 116 68 112Q64 110 60 112C50 117 36 127 28 122C19 117 24 102 26 88Q27 82 24 79C15 69 0 60 3 49C5 39 19 39 34 37Q40 36 42 32C49 20 54 5 64 5Z"/>
  </defs>
- <circle cx="64" cy="64" r="55" fill="url(#body)"/>
- <circle cx="64" cy="64" r="55" fill="url(#shine)"/>
- <path d="M27 35C39 18 56 13 74 15" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>
- <g transform="rotate(-30 70 50)" fill="#fff" stroke="#fff" stroke-width=".3">
-  <rect x="56" y="33" width="12" height="28" rx="6"/>
-  <rect x="82" y="30" width="10" height="23" rx="5"/>
- </g>
-</svg>
+ <use href="#star" fill="url(#velvet)"/>
+ <use href="#star" fill="url(#light)"/>
+ <path d="M50 29Q59 8 68 14M14 49Q17 46 27 46" fill="none" stroke="#fff" stroke-opacity=".53" stroke-width="5.5" stroke-linecap="round"/>
+ <g fill="#ffafd8" opacity=".88"><ellipse cx="32" cy="78" rx="8" ry="4.7"/><ellipse cx="96" cy="78" rx="8" ry="4.7"/></g>
+ <path d="M56.5 82 Q64 91 71.5 82" stroke="#332066" stroke-linecap="round" stroke-width="4.5" fill="none"/>
+<g fill="white"><circle cx="45" cy="60" r="15"/><circle cx="83" cy="60" r="15"/></g><g fill="#291954"><circle cx="46" cy="60" r="10.7"/><circle cx="84" cy="60" r="10.7"/></g><g fill="white"><circle cx="43" cy="56" r="3.8"/><circle cx="81" cy="56" r="3.8"/></g></svg>

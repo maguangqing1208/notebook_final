@@ -65,6 +65,7 @@ import { geminiService } from './services/geminiService';
 const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
 import BrandMark from './components/BrandMark';
 import WorkspaceDrawer, { SlidingDrawer, workspaceItems, type WorkspaceModule } from './components/WorkspaceDrawer';
+import {useLiveModels} from './components/useLiveModels';
 import ModelHub,{ModelQuotaStrip,loadHub,storeHub,type HubData} from './components/ModelHub';
 import StorageUpgrade, { type StorageStatus, FREE_STORAGE_BYTES } from './components/StorageUpgrade';
 import { apiGet } from './services/apiClient';
@@ -1300,6 +1301,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const [workspaceLinkRevision, setWorkspaceLinkRevision] = useState(0);
   const [assetFocus,setAssetFocus]=useState('');
   const [summaryFocus,setSummaryFocus]=useState('');
+  const liveModels=useLiveModels(ownerId);
   const [hubData,setHubData]=useState<HubData>(()=>loadHub(ownerId));
   const updateHub=(data:HubData)=>{setHubData(data);storeHub(ownerId,data);};
   const openWorkspace=(mode:WorkspaceModule,noteId='')=>{setAssetFocus('');setSummaryFocus(noteId);setAiWorkspaceModule(mode);setViewMode('settings');if(window.innerWidth<768)setSidebarOpen(false);};
@@ -4609,7 +4611,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             </SlidingDrawer>
           </div>
           <div className="border-t border-slate-900 p-3 bg-slate-950/90">
-            <ModelQuotaStrip data={hubData} onOpen={()=>openWorkspace('models')}/>
+            <ModelQuotaStrip live={liveModels} onOpen={()=>openWorkspace('models')}/>
             {onSignOut && (
               <div className="mb-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-2 py-2">
                 <div className="px-1 text-[10px] text-slate-500 flex items-center justify-between gap-2">
@@ -5042,7 +5044,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             </Suspense>
           ) : viewMode === 'settings' ? (
               <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{t.loading}</div>}>
-                {aiWorkspaceModule==='models'?<ModelHub data={hubData} onChange={updateHub}/>:<AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} initialSummaryNoteId={summaryFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} summaryTitle={t.aiWorkspaceMagicSummary} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
+                {aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} initialSummaryNoteId={summaryFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} summaryTitle={t.aiWorkspaceMagicSummary} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={(draft) => {
                   if (!folders.some(f => f.id === draft.folderId)) return false;
                   const id = crypto.randomUUID();
                   const note: Note = { id, parentId: draft.folderId, title: buildUniqueName(draft.title.trim().slice(0,200), notes.filter(n => n.parentId === draft.folderId).map(n => n.title), t.newNote), content: '<div>'+escapeHtml(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+escapeHtml(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] };
