@@ -1,5 +1,5 @@
-import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowUp,BookOpen,Check,Copy,Files,ListChecks,Paperclip,Plus,Search,Settings2,Square,X} from 'lucide-react';
+import React,{useEffect,useMemo,useRef,useState,useReducer} from 'react';
+import {ArrowUp,BookOpen,Check,Copy,Files,ListChecks,Paperclip,Search,Square,SquarePen,X} from 'lucide-react';
 import type {Folder,Notebook,Note,ProjectTask} from '../types';
 import type {LiveModels} from './useLiveModels';
 import {folderLabel} from './KnowledgeLibrary';
@@ -9,10 +9,13 @@ import {allowedResources,collaborate,localDemo,pastTurns,prepareSources} from '.
 import {registryResources,resources,type Resource} from '../services/dialogResources';
 import {beginBrandActivity} from '../services/brandActivity';
 import {LOCAL_IMPORT_ACCEPT,readLocalImport} from '../services/localImport';
+import {createPortal} from 'react-dom';
+import ChatShelf from './ChatShelf';
+import {startDesk,threadReducer,mergeReferences} from '../services/chatThreads.mjs';
 import './WorkspaceChat.css';
 
 export type ChatRequest={ids:string[];prompt:string;text:string};
-type Props={active:boolean;request:ChatRequest|null;live:LiveModels;notes:Note[];tasks:ProjectTask[];folders:Folder[];notebooks:Notebook[];
+type Props={shelf:HTMLDivElement|null;onReturn:()=>void;onTitle:(title:string)=>void;active:boolean;request:ChatRequest|null;live:LiveModels;notes:Note[];tasks:ProjectTask[];folders:Folder[];notebooks:Notebook[];
  current:string|null;onModels:()=>void;onCapture:(draft:{title:string;body:string;source_url:string;folderId:string})=>string|false;
  onOpenNote:(id:string)=>void;onOpenAsset:(id:string)=>void};
 type Scope='none'|'picked'|'whole';
@@ -39,12 +42,42 @@ function References({data,open}:{data:Plan|Turn;open?:(source:RefItem)=>void}){
   </details>)}
  </div>;
 }
+type Seed=ChatRequest&{extra:Resource[]};
+type Thread={id:number;seed:Seed;title:string;empty:boolean;busy:boolean};
+type DeskProps=Props&{thread:Thread;threads:Thread[];dispatch:React.Dispatch<any>;shared:Resource[];loading:boolean;
+ remote:Awaited<ReturnType<typeof registryResources>>;refresh:()=>void;pane:'files'|'threads';setPane:(value:'files'|'threads')=>void};
+
 export default function WorkspaceChat(p:Props){
- const {live,active,request,notes,folders,notebooks,tasks}=p;
+ const {active,request,notes,folders,notebooks,tasks}=p;
+ const [desk,dispatch]=useReducer(threadReducer,undefined,startDesk);
+ const [pane,setPane]=useState<'files'|'threads'>('files');
  const [remote,setRemote]=useState<Awaited<ReturnType<typeof registryResources>>>(empty);
  const [loading,setLoading]=useState(false),[refresh,setRefresh]=useState(0);
- const [extra,setExtra]=useState<Resource[]>([]),[ids,setIds]=useState<string[]>([]);
- const [scope,setScope]=useState<Scope>('none'),[question,setQuestion]=useState('');
+ const handled=useRef<ChatRequest|null>(null);
+ useEffect(()=>{
+  if(!active)return;
+  let alive=true;setLoading(true);
+  void registryResources().then(value=>{if(alive){setRemote(value);setLoading(false);}});
+  return()=>{alive=false;};
+ },[active,refresh]);
+ const shared=useMemo(()=>active?resources(notes,tasks,folders,notebooks,remote):[],[notes,tasks,folders,notebooks,active,remote]);
+ useEffect(()=>{
+  if(!request||request===handled.current)return;
+  handled.current=request;
+  const snippet=request.text?localFile('选中的文字',request.text,'选段'):null;
+  dispatch({type:'new',seed:snippet?{ids:[snippet.id],extra:[snippet],prompt:request.prompt}:request});
+  setPane('files');
+ },[request]);
+ return <>{desk.threads.map((thread:Thread)=><ChatSession key={thread.id} {...p} active={active&&thread.id===desk.current}
+   thread={thread} threads={desk.threads} dispatch={dispatch} shared={shared} loading={loading}
+   remote={remote} refresh={()=>setRefresh(n=>n+1)} pane={pane} setPane={setPane}/>)}</>;
+}
+
+// A keyed panel keeps its own draft, history, upload list and pending model calls.
+function ChatSession(p:DeskProps){
+ const {live,active,notes,folders,notebooks,tasks,thread,dispatch,remote,loading}=p;
+ const [extra,setExtra]=useState<Resource[]>(thread.seed.extra),[ids,setIds]=useState<string[]>(thread.seed.ids);
+ const [scope,setScope]=useState<Scope>(ids.length?'picked':'none'),[question,setQuestion]=useState(thread.seed.prompt);
  const [first,setFirst]=useState(''),[second,setSecond]=useState(''),[duo,setDuo]=useState(false);
  const [turns,setTurns]=useState<Turn[]>([]),[status,setStatus]=useState(''),[error,setError]=useState('');
  const [plan,setPlan]=useState<Plan|null>(null),[choose,setChoose]=useState<string[]|null>(null);
@@ -54,12 +87,10 @@ export default function WorkspaceChat(p:Props){
  const version=useRef(0);
  useEffect(()=>{
   if(!active){setPlan(null);setChoose(null);setSave(-1);return;}
-  let alive=true;setLoading(true);
-  void registryResources().then(value=>{if(alive){setRemote(value);setLoading(false);}});
-  return()=>{alive=false;};
- },[active,refresh]);
+  if(window.innerWidth>=768&&thread.id>1)input.current?.focus({preventScroll:true});
+ },[active,thread.id]);
  useEffect(()=>()=>ctrl.current?.abort(),[]);
- const pool=useMemo(()=>active?[...extra,...resources(notes,tasks,folders,notebooks,remote)]:[],[notes,tasks,folders,notebooks,active,remote,extra]);
+ const pool=useMemo(()=>active?[...extra,...p.shared]:[],[active,p.shared,extra]);
  const current=pool.find(x=>x.id==='note:'+p.current);
  const models=live.dialog.models.length?live.dialog.models:live.demo?demoModels:[];
  const primary=models.find(x=>x.id===first)||models[0];
@@ -75,19 +106,24 @@ export default function WorkspaceChat(p:Props){
  const shortcut=(list:string[],prompt:string)=>{
   apply(list);setQuestion(prompt);requestAnimationFrame(()=>input.current?.focus());
  };
+ const fileTitle=ids.length?(pool.find(x=>x.id===ids[0])?.title||'已选资料')+(ids.length>1?' 等 '+ids.length+' 项':''):'';
+ const title=(turns[0]?.question||fileTitle||question.trim()).replace(/\s+/g,' ').slice(0,50);
+ const pristine=!turns.length&&!question&&!ids.length&&!extra.length&&scope==='none';
  useEffect(()=>{
-  if(!request)return;
-  ctrl.current?.abort();setStatus('');
-  if(request.text){
-   const item=localFile('选中的文字',request.text,'选段');
-   setExtra(x=>[item,...x]);shortcut([item.id],request.prompt);
-  }else shortcut(request.ids,request.prompt);
- },[request]);
+  if(active)p.onTitle(title);
+  dispatch({type:'update',id:thread.id,title:active?title:turns[0]?.question.slice(0,50)||thread.title,busy:!!status,empty:pristine});
+ },[active,title,turns.length,thread.id,pristine,status,dispatch,p.onTitle]);
  useEffect(()=>{if(active&&turns.length)last.current?.scrollIntoView({block:'nearest'});},[active,turns.length,status]);
  if(!active)return null;
- const reset=()=>{
-  ctrl.current?.abort();ctrl.current=null;apply([]);setQuestion('');setExtra([]);setTurns([]);setStatus('');setCopied(-1);setSave(-1);
+ const newWith=(chosen:string[])=>{
+  dispatch({type:'new',seed:{ids:chosen,extra:extra.filter(x=>chosen.includes(x.id))}});
+  p.onReturn();
  };
+ const shelf=p.shelf&&createPortal(<ChatShelf pool={pool} threads={p.threads} current={thread.id} attached={ids} busy={!!status}
+  loading={loading} onNew={newWith} pane={p.pane} setPane={p.setPane}
+  onSwitch={id=>{dispatch({type:'switch',id});p.onReturn();}} onClose={id=>dispatch({type:'close',id})}
+  onAttach={list=>{apply(mergeReferences(ids,list,pool));p.onReturn();requestAnimationFrame(()=>input.current?.focus());}}
+ />,p.shelf);
  const send=async(task:Plan)=>{
   setPlan(null);setError('');
   const owner=new AbortController();ctrl.current=owner;const done=beginBrandActivity();
@@ -169,8 +205,9 @@ export default function WorkspaceChat(p:Props){
      {ids.slice(0,4).map(id=><button key={id} title="移除此资料" onClick={()=>apply(ids.filter(x=>x!==id))}>
       <span>{pool.find(x=>x.id===id)?.title||(loading?'读取中…':'资料不可用')}</span><X size={13}/></button>)}
      {ids.length>4&&<button onClick={()=>pick()}>另有 {ids.length-4} 份</button>}
+     <button className="chat-branch" title="用这些资料新建对话" aria-label="用这些资料新建对话" onClick={()=>newWith(ids)}><SquarePen size={13}/>另开对话</button>
     </div>}
-    <textarea aria-label="对话问题" ref={input} maxLength={5000} rows={noHistory?3:2} value={question} placeholder={scope==='none'?'输入问题，或选择一份资料开始…':'希望我怎样处理这些资料？'}
+    <textarea aria-label="对话问题" ref={input} maxLength={5000} rows={noHistory?3:2} value={question} placeholder={scope==='none'?'输入问题，或从左侧选择文件…':'希望我怎样处理这些资料？'}
      onChange={e=>setQuestion(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();void prepare();}}}/>
    </fieldset>
    <div className="chat-actions">
@@ -186,19 +223,19 @@ export default function WorkspaceChat(p:Props){
    </div>
   </div>
   {status&&<p role="status">{status}</p>}{error&&<p role="alert">{error}</p>}
-  {remote.error&&<p>{remote.error} 加载失败 <button className="chat-link" onClick={()=>setRefresh(x=>x+1)}>重试</button></p>}
+  {remote.error&&<p>{remote.error} 加载失败 <button className="chat-link" onClick={p.refresh}>重试</button></p>}
   <p className="chat-disclosure">{demo?'本地演示 · 仅摘录和核对引用，未调用大模型':!primary?'连接模型后即可提问':'发送前可预览内容 · '+(duo?'两次模型调用':'一次模型调用')}
    {scope==='whole'?' · 本地检索后选取相关片段':scope==='none'?' · 未附带资料':''}</p>
  </div>;
  return <section className="ath-chat" aria-label="AI 对话">
-  <header><button onClick={reset}><Plus size={16}/>新对话</button><button onClick={p.onModels}><Settings2 size={16}/>{live.dialog.models.length?'管理模型':'连接模型'}</button></header>
+  {shelf}
   {noHistory?<div className="chat-scroll chat-start"><div className="chat-center">
-   <BrandMark size={83}/><h1>{ids.length?'想怎样处理这些资料？':'今天想处理什么？'}</h1>
+   <BrandMark size={76}/><h1>{ids.length===1?'想了解这份资料的什么内容？':ids.length?'想怎样处理这些资料？':'今天想处理什么？'}</h1>
    {compose}
    <div className="chat-quick">
-    {current&&<button onClick={()=>shortcut([current.id],'请总结这篇笔记，列出重点和下一步。')}><BookOpen size={16}/>总结当前笔记</button>}
-    <button onClick={()=>{const list=tasks.filter(t=>t.status!=='done').map(t=>'task:'+t.id);if(list.length)shortcut(list,'请按优先级和截止日期梳理待办。');else pick('请从资料中提取待办，标明负责人及时间。')}}><ListChecks size={17}/>梳理待办</button>
-    <button onClick={()=>pick('请对比所选资料，列出相同点、差异和需要核实的内容。')}><Files size={16}/>对比资料</button>
+    {ids.length>0?<button onClick={()=>shortcut(ids,'请总结所选资料，列出重点并标明出处。')}><BookOpen size={16}/>总结所选资料</button>:current&&<button onClick={()=>shortcut([current.id],'请总结这篇笔记，列出重点和下一步。')}><BookOpen size={16}/>总结当前笔记</button>}}
+    <button onClick={()=>{if(ids.length)return shortcut(ids,'请从所选资料中提取待办，标明负责人及时间。');const list=tasks.filter(t=>t.status!=='done').map(t=>'task:'+t.id);if(list.length)shortcut(list,'请按优先级和截止日期梳理待办。');else pick('请从资料中提取待办，标明负责人及时间。')}}><ListChecks size={17}/>梳理待办</button>
+    <button onClick={()=>ids.length>1?shortcut(ids,'请对比所选资料，列出相同点、差异和需要核实的内容。'):pick('请对比所选资料，列出相同点、差异和需要核实的内容。')}><Files size={16}/>对比资料</button>
    </div>
   </div></div>:<>
    <div className="chat-scroll"><div className="chat-center" aria-live="polite">

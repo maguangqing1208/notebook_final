@@ -26,7 +26,7 @@ export default function BrandMark({size=44,running=false}:{size?:number;running?
   return <span ref={star} className="athelenena-mark" data-running={active}
     style={{'--brand-size':size+'px'} as React.CSSProperties} role="img" aria-label={active?'athelenena · 处理中':'athelenena'}>
     <span className="ath-plush-star">
-      <img src="/athelenena-star.svg?v=plush" alt="" draggable={false}/>
+      <img src="/athelenena-star.svg?v=onyx2" alt="" draggable={false}/>
       <span className="ath-dot-eye left"/><span className="ath-dot-eye right"/>
     </span>
   </span>;

@@ -79,3 +79,62 @@
  .chat-chips{max-height:60px;overflow:auto}
 }
 @media(max-height:600px){.chat-start .chat-center{padding:10px 0}.chat-start .athelenena-mark{--brand-size:48px!important}.ath-chat h1{font-size:20px;margin:3px 0 9px}.chat-disclosure{margin:4px 0}.chat-quick{margin-top:6px}}
+
+/* The file shelf lives in the app's sidebar. Its controls never submit a question. */
+.chat-shelf{border-top:1px solid #e5e7ee;padding:12px 0 6px;font:13px/1.5 Inter,system-ui,sans-serif;color:#444b5f}
+.chat-shelf button,.chat-shelf label{display:flex;align-items:center;gap:7px;cursor:pointer;min-width:0}
+.chat-shelf button:disabled{opacity:.5;cursor:default}
+.chat-shelf small{font-size:11px;font-weight:500;color:#85899c}
+.chat-shelf :is(label,button)>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;text-align:left}
+.chat-shelf svg{flex:none}
+.shelf-tabs{padding:3px;display:flex;align-items:stretch;gap:3px;border-radius:10px;background:#eceef4}
+.shelf-tabs button{flex:1;justify-content:center;border-radius:8px;height:30px;color:#666d82;font-size:13px;font-weight:520}
+.shelf-tabs button[aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #23297418;color:#5549be;font-weight:600}
+.shelf-tabs small{line-height:16px;background:#fff9;border-radius:6px;padding:0 5px}
+.chat-shelf .shelf-search{margin:10px 1px 7px;border:1px solid #e2e4ef;border-radius:9px;color:#8a91a5;background:#ffffffb5;padding:6px 9px;cursor:text}
+.shelf-search:focus-within{border-color:#9688e1;background:white}
+.shelf-search input{width:100%;min-width:0;outline:0!important;font-size:12px;background:none;color:#252b43;line-height:20px}
+.shelf-search input::placeholder{color:#8c92a3}
+.shelf-list{max-height:clamp(177px,31vh,440px);overflow:auto;overscroll-behavior:auto;scrollbar-width:thin;scrollbar-color:#d6d9e6 transparent;margin:5px 0}
+.shelf-list p,.shelf-caption{margin:7px 6px;font-size:11px;color:#7e8498;line-height:1.5}
+.shelf-folder{font-weight:560;color:#555b70;padding:6px 9px 6px 5px;font-size:12px;min-height:32px;width:100%;border-radius:8px}
+.shelf-folder svg{color:#7a829a}
+.shelf-folder[aria-expanded=false] svg:first-child{transform:rotate(-90deg)}
+.shelf-file,.shelf-thread{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:1px 3px 1px 8px;border-radius:8px;color:#444a5c}
+.shelf-file{margin-left:13px}
+.shelf-file label,.shelf-thread button:first-child{position:relative;min-height:31px;flex:1;min-width:0;gap:9px}
+.shelf-file input{position:absolute;left:0;width:16px;height:16px;opacity:0;cursor:pointer}
+.shelf-file i{width:16px;height:16px;display:grid;place-items:center;border:1px solid transparent;color:#8289a1;border-radius:5px;flex:none}
+.shelf-file input:focus-visible+i{outline:2px solid #897ad6;outline-offset:2px}
+.shelf-file label:hover i{border-color:#a396d8}
+.shelf-file label:hover input:not(:checked)+i svg{opacity:0}
+.shelf-file:hover,.shelf-folder:hover,.shelf-thread:hover{background:#eef0f6}
+.shelf-file[data-on=true],.shelf-thread[data-active=true]{background:#eae8fc;color:#4f42b0}
+.shelf-file[data-on=true] i{background:#695bc6;color:#fff}
+.shelf-file[data-attached=true] i,.shelf-file[data-attached=true]{color:#5849bc}
+.shelf-file[data-on=true] i{color:white}
+.shelf-file em,.shelf-thread em{width:6px;height:6px;border-radius:50%;background:#8475da;flex:none}
+.shelf-file>button,.shelf-thread button:last-child{flex:none;padding:6px;border-radius:7px;color:#726d8d}
+.shelf-file>button:hover,.shelf-thread button:last-child:hover{background:#fff;color:#5947b4}
+@media(hover:hover){.shelf-file:not(:hover,:focus-within)>button,.shelf-thread:not(:hover,:focus-within) button:last-child{opacity:0}}
+.shelf-choices{display:flex;gap:4px;margin:8px 1px}
+.shelf-choices button{flex:1;min-height:30px;padding:4px 6px;justify-content:center;background:#e9ebf3;font-size:12px;border-radius:8px;white-space:nowrap}
+.shelf-choices .shelf-create{background:#6054c4;color:#fff;flex:1.45;gap:2px}
+.shelf-choices button:last-child{flex:none;background:transparent}
+.shelf-choices button:hover{filter:brightness(.95)}
+.ath-chat .chat-branch{background:transparent;color:#6156c9}
+.ath-chat .chat-start .chat-center{padding-bottom:clamp(25px,13vh,139px)}
+.ath-chat h1{margin:12px 0 25px;font-weight:620;letter-spacing:-.03em}
+.ath-chat .chat-compose{border:1px solid #e0deeb;border-radius:24px;box-shadow:0 10px 36px #4d488411,0 2px 5px #34304a06;padding:14px 17px}
+.ath-chat .chat-compose:focus-within{border-color:#a99cdd;box-shadow:0 4px 30px #4d488413,0 0 0 3px #9176ec12}
+.ath-chat .chat-disclosure{color:#74798d}
+.ath-chat .chat-row select{background:#f6f5fa}
+.ath-chat .chat-quick{margin-top:19px}
+.ath-chat .chat-quick button{background:white;border-color:#e6e6ee;color:#535970}
+@container(max-width:490px){
+ .ath-chat .chat-compose{padding:10px;border-radius:18px}
+ .ath-chat .chat-start .chat-center{padding-bottom:24px}
+ .ath-chat .chat-row select{max-width:55%}
+ .ath-chat .chat-row select:last-child{max-width:100%}
+ .ath-chat .chat-quick{gap:5px}
+}

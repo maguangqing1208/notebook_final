@@ -9,8 +9,8 @@ export const workspaceItems = (zh:boolean) => [
  {mode:'models' as const, label:zh?'模型与额度':'Models & quotas', icon:Activity},
 ];
 
-export function SlidingDrawer({title,storeKey,zh,kind='ai',children}:{title:string;storeKey:string;zh:boolean;kind?:'ai'|'desktop';children:React.ReactNode}){
- const [open,setOpen]=useState(()=>{try{return localStorage.getItem(storeKey)!=='closed'}catch{return true}});
+export function SlidingDrawer({title,storeKey,zh,kind='ai',defaultOpen=true,children}:{title:string;storeKey:string;zh:boolean;kind?:'ai'|'desktop';defaultOpen?:boolean;children:React.ReactNode}){
+ const [open,setOpen]=useState(()=>{try{const saved=localStorage.getItem(storeKey);return saved===null?defaultOpen:saved!=='closed'}catch{return defaultOpen}});
  const id=useId();
  const gesture=useRef<{start:number;pointer:number}|null>(null);
  const clip=useRef<HTMLDivElement>(null);

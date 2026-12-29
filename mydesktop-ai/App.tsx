@@ -63,6 +63,7 @@ import { HandwritingCanvas, HandwritingCanvasRef } from './components/Handwritin
 import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
 import { geminiService } from './services/geminiService';
 const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
+import Sidebar from './components/Sidebar';
 import WorkspaceChat, {type ChatRequest} from './components/WorkspaceChat';
 import BrandMark from './components/BrandMark';
 import WorkspaceDrawer, { SlidingDrawer, workspaceItems, type WorkspaceModule } from './components/WorkspaceDrawer';
@@ -1325,7 +1326,10 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     return () => window.removeEventListener('hashchange', openWorkspaceLink);
   }, []);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(()=>window.innerWidth>=768);
+  const [chatShelf,setChatShelf]=useState<HTMLDivElement|null>(null);
+  const [threadName,setThreadName]=useState('');
+  const finishSidebarAction=()=>{if(window.innerWidth<768)setSidebarOpen(false);};
   const lastMobileRef = useRef<boolean>(window.innerWidth < 768);
   const [isPenMode, setIsPenMode] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -4502,30 +4506,12 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         </div>
       )}
 
-      <div className="no-print ath-sidebar-shell">
-        {isMobile && sidebarOpen && (
-          <button
-            type="button"
-            aria-label="Close menu"
-            onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 z-[140] bg-slate-950/60 backdrop-blur-[1px]"
-          />
-        )}
-        {/* Fixed z-index and removed backdrop for solid mobile sidebar behavior */}
-        {!sidebarOpen && <button onClick={() => setSidebarOpen(true)} className="fixed top-4 left-4 z-[170] p-2 bg-slate-800 rounded-md shadow-lg border border-slate-700 hover:bg-slate-700 transition-all"><Menu size={20} /></button>}
-        
-        {/* Adaptive Sidebar: Fixed Full width on mobile when open, Relative on Desktop */}
-        <aside className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} fixed md:relative md:translate-x-0 z-[150] h-full w-[86vw] max-w-[340px] md:w-[296px] transition-transform duration-300 border-r border-slate-900 bg-slate-950 flex flex-col overflow-hidden ath-sidebar`}>
-          <div className="ath-brand-header p-4 flex items-center justify-between border-b border-slate-900">
-            <div className="flex items-center gap-3">
-              <BrandMark size={46} running={isProcessing||isRecordingMemoProcessing||formulaConverting}/>
-              <div><h1 className="font-extrabold text-lg tracking-tight leading-none">athelenena</h1><span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{t.subtitle}</span></div>
-            </div>
-            <button onClick={() => setSidebarOpen(false)} className="p-1.5 text-slate-500 hover:text-white"><X size={20} /></button>
-          </div>
+      <Sidebar open={sidebarOpen} mobile={isMobile} toggle={setSidebarOpen} newChat={()=>askAbout([])}
+        zh={lang.startsWith('zh')} running={isProcessing||isRecordingMemoProcessing||formulaConverting}>
           <div className="flex-1 overflow-y-auto px-3 py-3 custom-scrollbar ath-sidebar-scroll">
             <WorkspaceDrawer zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={mode=>openWorkspace(mode)}/>
-            <SlidingDrawer title="My Desktop" storeKey="athelenena-desktop-drawer" kind="desktop" zh={lang.startsWith('zh')}>
+            <div ref={setChatShelf} hidden={!chatActive} className="ath-chat-shelf-host"/>
+            <SlidingDrawer title="My Desktop" storeKey={chatActive?"ath-chat-desktop-drawer":"athelenena-desktop-drawer"} kind="desktop" defaultOpen={!chatActive} key={chatActive?"chat":"desk"} zh={lang.startsWith('zh')}>
           <div className="ath-drawer-nav">
             <button
               onClick={() => {
@@ -4585,7 +4571,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
           </div>
               {viewMode==='notes'&&<div className="ath-desktop-tree">
             {selectedNoteIds.size > 0 && (
-              <div className="mx-2 mb-3 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-2 flex items-center justify-between">
+              <div className="mx-2 mb-3 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-2 flex items-center flex-wrap gap-1 justify-between">
+                <button className="shelf-from-notes" type="button" onClick={()=>askAbout(Array.from(selectedNoteIds,id=>'note:'+id))}><FilePlus size={13}/>{lang.startsWith('zh')?'用所选笔记新建对话':'Chat with selected notes'}</button>
                 <div className="text-[11px] text-slate-300 font-bold">{selectedNoteIds.size} {t.notes}</div>
                 <div className="flex items-center gap-2">
                   <button
@@ -4623,7 +4610,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               </div>}
             </SlidingDrawer>
           </div>
-          <div className="border-t border-slate-900 p-3 bg-slate-950/90">
+          <div className="ath-account border-t border-slate-900 p-3 bg-slate-950/90">
             <ModelQuotaStrip live={liveModels} onOpen={()=>openWorkspace('models')}/>
             {onSignOut && (
               <div className="mb-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-2 py-2">
@@ -4645,14 +4632,15 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               <button type="button" onClick={handleStorageUpgrade} className="w-full rounded-lg border border-slate-700 py-2 px-2 text-xs text-indigo-200 hover:border-indigo-400 flex items-center justify-between"><span>{lang.startsWith('zh')?'空间超过30M':'Beyond 30 MB'}</span><span>{storageStatus?.plan==='paid'?(lang.startsWith('zh')?'管理订阅':'Manage'):(lang.startsWith('zh')?'付费升级':'Upgrade')}</span></button>
             </div>
           </div>
-        </aside>
-      </div>
+      </Sidebar>
 
-      <main className="ath-main flex-1 flex flex-col overflow-hidden relative w-full">
+      <main data-chat={chatActive} className="ath-main flex-1 flex flex-col overflow-hidden relative w-full">
         <header className="ath-topbar no-print h-14 border-b border-slate-900 flex items-center justify-between px-4 md:px-6 bg-slate-950/90 backdrop-blur-xl z-[45]">
-          <div className="flex-1 min-w-0 pl-9 md:pl-0 ath-breadcrumb"><span>{viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===(aiWorkspaceModule==='archives'?'knowledge':aiWorkspaceModule))?.label||t.aiWorkspace):viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
+          {isMobile&&<button aria-label="展开侧栏" className="ath-open-panel" aria-expanded={sidebarOpen} onClick={()=>setSidebarOpen(true)}><Menu size={20}/></button>}
+          <div className="flex-1 min-w-0 ath-breadcrumb"><span>{chatActive&&threadName?threadName:viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===(aiWorkspaceModule==='archives'?'knowledge':aiWorkspaceModule))?.label||t.aiWorkspace):viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
 
           <div className="flex items-center gap-2 pl-2 flex-shrink-0 bg-slate-950 shadow-[-10px_0_20px_#020617]">
+            {chatActive&&<button className="ath-model-link" title="模型与额度" onClick={()=>openWorkspace('models')}><Settings2 size={15}/>{liveModels.dialog.models.length?'管理模型':'连接模型'}</button>}
             {!chatActive&&<button className="chat-shortcut" type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{
               if(viewMode==='notes'&&activeNote){
                 const sel=window.getSelection();
@@ -4743,7 +4731,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         </header>
 
         <div className="flex-1 overflow-hidden p-2 md:p-6 relative">
-          <WorkspaceChat key={ownerId} active={chatActive} request={chatRequest} live={liveModels} notes={notes} tasks={tasks}
+          <WorkspaceChat key={ownerId} active={chatActive} shelf={chatShelf} onTitle={setThreadName} onReturn={finishSidebarAction} request={chatRequest} live={liveModels} notes={notes} tasks={tasks}
             folders={folders} notebooks={notebooks} current={activeNoteId} onModels={()=>openWorkspace('models')}
             onCapture={storeCapture} onOpenNote={id=>{setActiveNoteId(id);setViewMode('notes');}} onOpenAsset={openAsset}/>
           {viewMode === 'notes' && activeNote ? (

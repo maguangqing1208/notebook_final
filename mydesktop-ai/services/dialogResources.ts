@@ -2,7 +2,7 @@ import type {Folder,Notebook,Note,ProjectTask} from '../types';
 import {folderLabel} from '../components/KnowledgeLibrary';
 import {apiGet} from './apiClient';
 import {readLocalImport} from './localImport';
-export type Resource={id:string;title:string;kind:string;folder:string;text:string;temporary?:boolean;metadata?:boolean;load?:(explicit:boolean)=>Promise<string>};
+export type Resource={id:string;title:string;kind:string;folderId?:string;folder:string;text:string;temporary?:boolean;metadata?:boolean;load?:(explicit:boolean)=>Promise<string>};
 type Archive={id:string;filename:string;media_type:string;original_bytes:number;folder_id?:string};
 type Asset={id:string;folder_id?:string;md_agent_versions:{created_at:string;manifest:any}[]};
 export async function registryResources(){
@@ -44,7 +44,7 @@ export function resources(notes:Note[],tasks:ProjectTask[],folders:Folder[],note
  const label=(id?:string)=>folderLabel(folders,notebooks,id||'');
  const pool:Resource[]=notes.map(n=>{
   const text=noteBody(n),ink=n.inkData;
-  return {id:'note:'+n.id,title:n.title,folder:label(n.parentId),kind:n.type==='handwriting'?'手写':n.type==='mindmap'?'导图':'笔记',
+  return {id:'note:'+n.id,title:n.title,folderId:n.parentId,folder:label(n.parentId),kind:n.type==='handwriting'?'手写':n.type==='mindmap'?'导图':'笔记',
    text:text||'仅有标题，暂无可读正文。',metadata:!text,
    load:!text&&typeof ink==='string'&&ink.startsWith('data:image/')?async explicit=>{
     if(!explicit)return '';
@@ -58,12 +58,12 @@ export function resources(notes:Note[],tasks:ProjectTask[],folders:Folder[],note
   if(!m)continue;
   const entries=[m.description,m.instructions,m.model,m.collection,...(m.tags||[]),...(m.tools||[])].filter(x=>typeof x==='string'&&x);
   const kind=m.kind==='bot'?'Bot':'Agent';
-  pool.push({id:'asset:'+a.id,title:m.name,folder:label(a.folder_id),kind,text:[kind,...entries].join('\n')});
+  pool.push({id:'asset:'+a.id,title:m.name,folderId:a.folder_id||undefined,folder:label(a.folder_id),kind,text:[kind,...entries].join('\n')});
  }
  for(const a of remote.archives){
   const plain=/\.(md|markdown|txt|csv|tsv|json|log)$/i.test(a.filename)||/^text\//.test(a.media_type);
   const media=/^(audio\/|image\/(png|jpeg|webp)|application\/pdf)/.test(a.media_type)||/\.pdf$/i.test(a.filename);
-  pool.push({id:'archive:'+a.id,title:a.filename,folder:label(a.folder_id),kind:'归档',metadata:!plain,
+  pool.push({id:'archive:'+a.id,title:a.filename,folderId:a.folder_id||undefined,folder:label(a.folder_id),kind:'归档',metadata:!plain,
    text:'归档文件 · '+a.original_bytes+' 字节，未读取正文。',
    load:async explicit=>plain||(media&&explicit)?unpack(a,plain):''});
  }

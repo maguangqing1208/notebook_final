@@ -7,7 +7,4 @@
  </defs>
  <use href="#star" fill="url(#plum)" stroke="#9468e6" stroke-width="2.2"/>
  <path d="M53 26Q58 15 65 15" fill="none" stroke="#f1e1ff" stroke-opacity=".72" stroke-width="5.5" stroke-linecap="round"/>
- <g fill="#ffb2d2"><ellipse cx="33" cy="78" rx="9" ry="5.7"/><ellipse cx="95" cy="78" rx="9" ry="5.7"/></g>
- <ellipse cx="64" cy="76" rx="4.2" ry="4.8" fill="#472a70"/>
- <path d="M61 78Q64 76 67 78Q64 82 61 78" fill="#f9adc9"/>
 </svg>
