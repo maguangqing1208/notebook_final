@@ -78,8 +78,8 @@ export async function projectService(req,env,origin){
   try{
    const a=await parse(req);
    if(a.action==='list'){
-    const {results}=await db.prepare('SELECT id,name,updated,CASE WHEN owner_id=? THEN folder END AS folder FROM ath_shared_projects ORDER BY updated DESC LIMIT 200').bind(owner).all();
-    return json({projects:results});
+    const {results}=await db.prepare('SELECT id,name,updated,CASE WHEN owner_id=? THEN folder END AS folder FROM ath_shared_projects ORDER BY updated DESC,id LIMIT 201 OFFSET ?').bind(owner,Number.isSafeInteger(a.offset)&&a.offset>0?a.offset:0).all();
+    return json({projects:results.slice(0,200),partial:results.length>200});
    }
    if(a.action==='read'&&validId(a.id)){
     const row=await db.prepare('SELECT id,name,updated,files FROM ath_shared_projects WHERE id=?').bind(a.id).first();

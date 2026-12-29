@@ -48,8 +48,9 @@ export async function handleRegistry(request,env,h){
   const a=await jsonBody(request,600000);
   const table=()=>db.from('ath_shared_projects');
   if(a.action==='list'){
-   const rows=check(await table().select('id,name,owner_id,folder,updated').order('updated',{ascending:false}).limit(200));
-   return json(200,{projects:rows.map(({id,name,owner_id,folder,updated})=>({id,name,updated,folder:owner_id===owner?folder:null}))});
+   const offset=Number.isSafeInteger(a.offset)&&a.offset>0?a.offset:0;
+   const rows=check(await table().select('id,name,owner_id,folder,updated').order('updated',{ascending:false}).order('id').range(offset,offset+200));
+   return json(200,{partial:rows.length>200,projects:rows.slice(0,200).map(({id,name,owner_id,folder,updated})=>({id,name,updated,folder:owner_id===owner?folder:null}))});
   }
   if(a.action==='read'){
    const row=check(await table().select('id,name,updated,files').eq('id',mustId(a.id)).maybeSingle());

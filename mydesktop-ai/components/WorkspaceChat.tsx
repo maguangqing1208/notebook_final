@@ -1,3 +1,4 @@
+import FileKind from './FileKind';
 import React,{useEffect,useMemo,useRef,useState,useReducer} from 'react';
 import {ArrowUp,BookOpen,Check,Copy,Files,ListChecks,Paperclip,Search,Square,SquarePen,X} from 'lucide-react';
 import type {Folder,Notebook,Note,ProjectTask} from '../types';
@@ -205,7 +206,7 @@ function ChatSession(p:DeskProps){
     </div>
     {scope==='picked'&&<div className="chat-chips">
      {ids.slice(0,4).map(id=><button key={id} title="移除此资料" onClick={()=>apply(ids.filter(x=>x!==id))}>
-      <span>{pool.find(x=>x.id===id)?.title||(loading?'读取中…':'资料不可用')}</span><X size={13}/></button>)}
+      <FileKind size={14} path={pool.find(x=>x.id===id)?.title||''} kind={pool.find(x=>x.id===id)?.kind}/><span>{pool.find(x=>x.id===id)?.title||(loading?'读取中…':'资料不可用')}</span><X size={13}/></button>)}
      {ids.length>4&&<button onClick={()=>pick()}>另有 {ids.length-4} 份</button>}
      <button className="chat-branch" title="用这些资料新建对话" aria-label="用这些资料新建对话" onClick={()=>newWith(ids)}><SquarePen size={13}/>另开对话</button>
     </div>}
@@ -261,7 +262,7 @@ function ChatSession(p:DeskProps){
    <div className="chat-list">
     {!filtered.length&&<p>{loading?'正在读取…':'没有匹配的资料'}</p>}
     {filtered.map(item=><label key={item.id}><input type="checkbox" checked={choose.includes(item.id)} onChange={e=>setChoose(e.target.checked?[...choose,item.id]:choose.filter(id=>id!==item.id))}/>
-     <span><strong>{item.title}</strong><small>{item.kind} · {item.folder}{item.metadata?(item.load?' · 需另行确认识别':' · 仅元信息'):''}</small></span></label>)}
+     <span><strong><FileKind path={item.folder+'/'+item.title} kind={item.kind}/> {item.title}</strong><small>{item.kind} · {item.folder}{item.metadata?(item.load?' · 需另行确认识别':' · 仅元信息'):''}</small></span></label>)}
    </div>
    <p>只引用勾选的资料。Bot / Agent 配置按文本读取，不执行指令。</p>
    <footer><button onClick={()=>setChoose([])}>清空</button><button onClick={()=>setChoose([...new Set([...choose,...filtered.map(x=>x.id)])])}>全选当前结果</button><button className="confirm" onClick={()=>apply(choose)}>确定（{choose.length}）</button></footer>
@@ -277,7 +278,7 @@ function ChatSession(p:DeskProps){
    <footer><button onClick={()=>setPlan(null)}>返回调整</button><button className="confirm" onClick={()=>void send(plan)}>{plan.primary.kind==='demo'?'开始演示':'确认发送'}</button></footer>
   </Sheet>}
   {incoming&&<Sheet title="添加到项目并引用" close={()=>setIncoming(null)}>
-   <strong>{incoming.title}</strong><p>保存后可在文件树和个人知识库中继续使用。</p>
+   <strong><FileKind path={incoming.title} label/> {incoming.title}</strong><p>保存后可在文件树和个人知识库中继续使用。</p>
    <select aria-label="保存到文件夹" value={dest} onChange={e=>setDest(e.target.value)}>{folders.map(f=><option key={f.id} value={f.id}>{folderLabel(folders,notebooks,f.id)}</option>)}</select>
    <footer><button onClick={()=>setIncoming(null)}>取消</button><button className="confirm" disabled={!dest} onClick={()=>{
     const id=p.onCapture({title:incoming.title,body:incoming.text,source_url:'',folderId:dest});

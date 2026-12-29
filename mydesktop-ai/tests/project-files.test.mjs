@@ -23,7 +23,7 @@ function mock(){
 }
 const unwrap=r=>JSON.parse(r.content[0].text);
 test('file heads respect explicit manifests, source extensions and closest category',()=>{
- for(const [path,type] of Object.entries({'skills/agent.yaml':'Agent','bot.json':'Bot','nested/SKILL.md':'Skill','agents/x/main.py':'代码','docs/notes.md':'文档','bots/sub/config.yaml':'Bot','src/helpers/data.json':'代码','src/docs/a.md':'文档'}))assert.equal(fileKind(path),type);
+ for(const [path,type] of Object.entries({'skills/agent.yaml':'Agent','bot.json':'Bot','SKILL (2).md':'Skill','example.bot (2).json':'Bot','nested/SKILL.md':'Skill','agents/x/main.py':'代码','docs/notes.md':'文档','bots/sub/config.yaml':'Bot','src/helpers/data.json':'代码','src/docs/a.md':'文档'}))assert.equal(fileKind(path),type);
  assert.equal(fileKind('other.md','bot'),'Bot');
 });
 test('existing shelf, standard folders, literal text, same path and receipt dedup',()=>{

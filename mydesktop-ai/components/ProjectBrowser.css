@@ -53,3 +53,9 @@
 .repo-review input{accent-color:var(--accent)}
 .ath-file-notice{position:fixed;z-index:1000;bottom:26px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:#313854;color:white;max-width:86vw;overflow-wrap:anywhere;font-size:13px;box-shadow:0 4px 30px #0f21321a}
 @media(max-width:640px){.ath-repos h1{font-size:19px}.ath-repos .repo-entry{gap:9px;padding:4px 10px}.repo-box>.repo-tools{padding:10px}.repo-pop{padding:16px}.ath-repos .repo-tools select{flex-basis:100%}.ath-repos .path svg:last-of-type+button{margin-left:0}}
+/* Keep action contrast when general workspace button styles are also loaded. */
+.ath-repos button.primary,.repo-pop button.primary{background:#6146be!important;color:#fff!important;border-color:#6146be!important}
+.ath-repos button.primary:hover,.repo-pop button.primary:hover{background:#4e34a8!important}
+.ath-repos article.repo-box{scroll-margin:15px}
+.ath-repos .repo-entry button:first-child{font-weight:500}
+.ath-repos .repo-entry button[aria-expanded=true]{color:#5d43b3}

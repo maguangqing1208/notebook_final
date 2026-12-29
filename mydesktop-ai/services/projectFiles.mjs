@@ -22,9 +22,7 @@ export function mergeProjectFiles(workspace,items,uuid,now){
    }
    parent=folder.id;
   }
-  const ext=name.lastIndexOf('.'),stem=ext>0?name.slice(0,ext):name,suffix=ext>0?name.slice(ext):'';
-  let title=name,num=2;
-  while(notes.some(n=>n.parentId===parent&&same(n.title,title)))title=stem+' ('+(num++)+')'+suffix;
+  const title=uniqueProjectTitle(name,notes.filter(n=>n.parentId===parent).map(n=>n.title));
   const note={id:item.id,parentId:parent,title,type:'text',content:'<div>'+escape(item.body).replace(/\r?\n/g,'<br />')+'</div>',tags:[],updatedAt:now,blocks:[]};
   notes.unshift(note);created.push(note);
  }
@@ -36,7 +34,7 @@ export function fileKind(path,kind=''){
  if(kind==='bot'||kind==='Bot')return 'Bot';
  if(['归档','任务','手写','导图','Skill','代码','文档'].includes(kind))return kind;
  const parts=String(path).toLowerCase().split('/').map(x=>x.trim()).filter(Boolean);
- const name=parts.pop()||'';
+ const name=(parts.pop()||'').replace(/ \(\d+\)(?=\.[^.]+$)/,'');
  if(/^(skill\.md|.+\.skill\.(json|ya?ml))$/.test(name))return 'Skill';
  if(/(^|[._-])agent\.(json|ya?ml|md)$/.test(name))return 'Agent';
  if(/(^|[._-])bot\.(json|ya?ml|md)$/.test(name))return 'Bot';
@@ -52,4 +50,12 @@ export function templateFolders(bookId,name,parentId,uuid){
  return [{id,notebookId:bookId,parentId,name,color:'#6355cb'},...projectFolders.map((sub,i)=>({
   id:uuid(),parentId:id,notebookId:bookId,name:sub,color:['#785ed5','#258490','#ad6a23','#2566b7','#697083'][i]
  }))];
+}
+
+export function uniqueProjectTitle(name,siblings){
+ const used=new Set(siblings.map(n=>n.trim().toLowerCase()));
+ const ext=name.lastIndexOf('.'),stem=ext>0?name.slice(0,ext):name,suffix=ext>0?name.slice(ext):'';
+ let title=name,num=2;
+ while(used.has(title.toLowerCase()))title=stem+' ('+(num++)+')'+suffix;
+ return title;
 }

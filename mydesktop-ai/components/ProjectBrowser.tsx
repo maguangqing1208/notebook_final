@@ -41,12 +41,23 @@ export default function ProjectBrowser(p:Props){
  const [modal,setModal]=useState(''),[name,setName]=useState(''),[body,setBody]=useState(''),[book,setBook]=useState(notebooks[0]?.id||'');
  const [repoList,setRepoList]=useState<Summary[]>([]),[publicView,setPublicView]=useState(location.hash.startsWith('#project='));
  const [opened,setOpened]=useState<Snapshot|null>(null),[show,setShow]=useState<Row|null>(null);
+ const preview=useRef<HTMLElement>(null);
+ useEffect(()=>{if(show)preview.current?.scrollIntoView({block:'nearest'});},[show]);
  const [picked,setPicked]=useState<string[]>([]),[review,setReview]=useState<Row[]>([]);
  const [assets,setAssets]=useState<Asset[]>([]),[archives,setArchives]=useState<any[]>([]);
  const [busy,setBusy]=useState(false),[known,setKnown]=useState(false),[message,setMessage]=useState('');
  const [error,setError]=useState(''),[filter,setFilter]=useState('');
  const run=async(fn:()=>Promise<void>)=>{setError('');setMessage('');setBusy(true);try{await fn();}catch(e){setError(format(e));}finally{setBusy(false);}};
- const refresh=async()=>{setKnown(false);setRepoList((await request({action:'list'})).projects);setKnown(true);};
+ const refresh=async()=>{
+  setKnown(false);
+  const all=new Map<string,Summary>();
+  for(let offset=0;;offset+=200){
+   const r=await request({action:'list',offset});
+   for(const row of r.projects)all.set(row.id,row);
+   if(!r.partial||!r.projects.length)break;
+  }
+  setRepoList([...all.values()]);setKnown(true);
+ };
  const read=async(id:string)=>{setShow(null);setOpened(null);setPublicView(true);const r=await request({action:'read',id});setOpened({...r,files:r.files.map((x:Row,i:number)=>({...x,id:String(i)}))});};
  useEffect(()=>{
   let ok=true;
@@ -155,12 +166,12 @@ export default function ProjectBrowser(p:Props){
     {projectFolders.includes(f.name)&&<FileKind path={f.name+'/item'} label/>}
    </div>)}
    {visible.map(f=><div className="repo-entry" key={f.id}>
-    <button onClick={()=>setShow(f)}><FileKind path={f.path} kind={f.kind}/>{mine&&!q?f.path.split('/').pop():f.path}</button>
+    <button aria-expanded={f.id===show?.id} onClick={()=>setShow(show?.id===f.id?null:f)}><FileKind path={f.path} kind={f.kind}/>{mine&&!q?f.path.split('/').pop():f.path}</button>
     <small>{f.kind}</small>{mine&&<button onClick={()=>p.onAsk([f.id])}>问 AI</button>}
    </div>)}
    {!visible.length&&!subdirs.length&&<p>{q?'没有匹配文件。':'此目录为空，可以新建或上传文件。'}</p>}
   </div>
-  {show&&<article className="repo-box"><div className="repo-tools"><FileKind label path={show.path} kind={show.kind}/><strong>{show.path}</strong>
+  {show&&<article ref={preview} className="repo-box"><div className="repo-tools"><FileKind label path={show.path} kind={show.kind}/><strong>{show.path}</strong>
    {mine&&show.id.startsWith('note:')&&<button onClick={()=>p.onOpen(show.id.slice(5))}>打开编辑器</button>}
    {mine&&show.id.startsWith('asset:')&&<button onClick={()=>p.onAsset(show.id.slice(6))}>打开资产</button>}
    {!show.metadata&&<button onClick={()=>download(show)}><Download size={14}/>下载</button>}

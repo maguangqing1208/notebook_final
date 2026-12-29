@@ -65,7 +65,7 @@ import { geminiService } from './services/geminiService';
 const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
 import ProjectBrowser from './components/ProjectBrowser';
 import {useFileSync} from './components/useFileSync';
-import {templateFolders} from './services/projectFiles.mjs';
+import {templateFolders,uniqueProjectTitle} from './services/projectFiles.mjs';
 import {folderTrail} from './components/KnowledgeLibrary';
 import FileKind from './components/FileKind';
 import Sidebar from './components/Sidebar';
@@ -1827,7 +1827,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const storeCapture=(draft:{title:string;body:string;folderId:string;source_url:string}) => {
                   if (!folders.some(f => f.id === draft.folderId)) return false;
                   const id = crypto.randomUUID();
-                  const note: Note = { id, parentId: draft.folderId, title: buildUniqueName(draft.title.trim().slice(0,200), notes.filter(n => n.parentId === draft.folderId).map(n => n.title), t.newNote), content: '<div>'+escapeHtml(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+escapeHtml(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] };
+                  const note: Note = { id, parentId: draft.folderId, title: uniqueProjectTitle(draft.title.trim().slice(0,200)||t.newNote, notes.filter(n => n.parentId === draft.folderId).map(n => n.title)), content: '<div>'+escapeHtml(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+escapeHtml(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] };
                   const nextNotes = [note, ...notes];
                   if (!canStoreWorkspace(nextNotes)) return false;
                   setNotes(nextNotes); setExpandedFolders(prev => new Set([...prev, draft.folderId]));

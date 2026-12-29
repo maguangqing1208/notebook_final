@@ -1,3 +1,4 @@
+import {fileKind} from './projectFiles.mjs';
 import type {Folder,Notebook,Note,ProjectTask} from '../types';
 import {folderLabel} from '../components/KnowledgeLibrary';
 import {apiGet} from './apiClient';
@@ -50,7 +51,7 @@ export function resources(notes:Note[],tasks:ProjectTask[],folders:Folder[],note
  const label=(id?:string)=>folderLabel(folders,notebooks,id||'');
  const pool:Resource[]=notes.map(n=>{
   const text=noteBody(n),ink=n.inkData;
-  return {id:'note:'+n.id,title:n.title,folderId:n.parentId,folder:label(n.parentId),kind:n.type==='handwriting'?'手写':n.type==='mindmap'?'导图':'笔记',
+  return {id:'note:'+n.id,title:n.title,folderId:n.parentId,folder:label(n.parentId),kind:n.type==='handwriting'?'手写':n.type==='mindmap'?'导图':fileKind(label(n.parentId)+'/'+n.title),
    text:text||'仅有标题，暂无可读正文。',metadata:!text,
    load:!text&&typeof ink==='string'&&ink.startsWith('data:image/')?async explicit=>{
     if(!explicit)return '';
