@@ -110,7 +110,7 @@ function ChatSession(p:DeskProps){
  const title=(turns[0]?.question||fileTitle||question.trim()).replace(/\s+/g,' ').slice(0,50);
  const pristine=!turns.length&&!question&&!ids.length&&!extra.length&&scope==='none';
  useEffect(()=>{
-  if(active)p.onTitle(title);
+  if(active)p.onTitle(turns.length||ids.length?title:"");
   dispatch({type:'update',id:thread.id,title:active?title:turns[0]?.question.slice(0,50)||thread.title,busy:!!status,empty:pristine});
  },[active,title,turns.length,thread.id,pristine,status,dispatch,p.onTitle]);
  useEffect(()=>{if(active&&turns.length)last.current?.scrollIntoView({block:'nearest'});},[active,turns.length,status]);
@@ -233,7 +233,7 @@ function ChatSession(p:DeskProps){
    <BrandMark size={76}/><h1>{ids.length===1?'想了解这份资料的什么内容？':ids.length?'想怎样处理这些资料？':'今天想处理什么？'}</h1>
    {compose}
    <div className="chat-quick">
-    {ids.length>0?<button onClick={()=>shortcut(ids,'请总结所选资料，列出重点并标明出处。')}><BookOpen size={16}/>总结所选资料</button>:current&&<button onClick={()=>shortcut([current.id],'请总结这篇笔记，列出重点和下一步。')}><BookOpen size={16}/>总结当前笔记</button>}}
+    {ids.length>0?<button onClick={()=>shortcut(ids,'请总结所选资料，列出重点并标明出处。')}><BookOpen size={16}/>总结所选资料</button>:current&&<button onClick={()=>shortcut([current.id],'请总结这篇笔记，列出重点和下一步。')}><BookOpen size={16}/>总结当前笔记</button>}
     <button onClick={()=>{if(ids.length)return shortcut(ids,'请从所选资料中提取待办，标明负责人及时间。');const list=tasks.filter(t=>t.status!=='done').map(t=>'task:'+t.id);if(list.length)shortcut(list,'请按优先级和截止日期梳理待办。');else pick('请从资料中提取待办，标明负责人及时间。')}}><ListChecks size={17}/>梳理待办</button>
     <button onClick={()=>ids.length>1?shortcut(ids,'请对比所选资料，列出相同点、差异和需要核实的内容。'):pick('请对比所选资料，列出相同点、差异和需要核实的内容。')}><Files size={16}/>对比资料</button>
    </div>
