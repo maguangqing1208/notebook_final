@@ -7,7 +7,7 @@ function readWidth(){try{return panelWidth(localStorage.getItem(key))}catch{retu
 type Props={open:boolean;mobile:boolean;toggle:(value:boolean)=>void;newChat:()=>void;children:React.ReactNode;zh:boolean;running:boolean};
 export default function Sidebar({open,mobile,toggle,newChat,children,zh,running}:Props){
  const [width,setWidth]=useState(readWidth),[dragging,setDragging]=useState(false);
- const start=useRef<{x:number;size:number}|null>(null),pane=useRef<HTMLElement>(null);
+ const start=useRef<{x:number;size:number;previous:number}|null>(null),pane=useRef<HTMLElement>(null);
  useEffect(()=>{
   if(open)pane.current?.removeAttribute('inert');else pane.current?.setAttribute('inert','');
   if(!open||!mobile)return;
@@ -46,17 +46,21 @@ export default function Sidebar({open,mobile,toggle,newChat,children,zh,running}
    }}
    onPointerDown={e=>{
     if(e.button!==0)return;
-    start.current={x:e.clientX,size:open?width:0};e.currentTarget.setPointerCapture(e.pointerId);setDragging(true);
+    start.current={x:e.clientX,size:open?width:56,previous:width};e.currentTarget.setPointerCapture(e.pointerId);setDragging(true);
    }}
    onPointerMove={e=>{
     if(!start.current||!e.currentTarget.hasPointerCapture(e.pointerId))return;
     const x=start.current.size+e.clientX-start.current.x;
-    if(x<175){if(open)toggle(false);return;}
+    if(x<185){setWidth(start.current.previous);if(open)toggle(false);return;}
     if(!open)toggle(true);setWidth(panelWidth(x));
    }}
    onPointerUp={e=>{
     const s=start.current;start.current=null;setDragging(false);
-    if(s&&Math.abs(e.clientX-s.x)>3)commit(s.size+e.clientX-s.x);
+    if(s&&Math.abs(e.clientX-s.x)>3){
+     const next=s.size+e.clientX-s.x;
+     if(next<185)setWidth(s.previous);
+     commit(next);
+    }
    }}
    onLostPointerCapture={()=>{start.current=null;setDragging(false);}}/>}
  </div>;

@@ -16,20 +16,24 @@ export default function ChatShelf(p:Props){
  const files=p.pane==='files';
  const go=(fresh:boolean)=>{if(!ids.length)return;if(fresh)p.onNew(ids);else p.onAttach(ids);setSelection([]);};
  return <section aria-label="对话资料与记录" className="chat-shelf">
+  <div className="shelf-controls">
   <div className="shelf-tabs">
    <button aria-pressed={files} onClick={()=>p.setPane('files')}><FolderOpen size={15}/>文件</button>
    <button aria-pressed={!files} onClick={()=>p.setPane('threads')}><History size={15}/>对话 <small>{p.threads.length}</small></button>
   </div>
-  {files?<><label className="shelf-search"><Search size={15}/><input type="search" aria-label="搜索左侧文件" placeholder="搜索文件或内容" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+  {files&&<><label className="shelf-search"><Search size={15}/><input type="search" aria-label="搜索左侧文件" placeholder="搜索文件或内容" value={search} onChange={e=>{setSearch(e.target.value);setCollapsed(new Set());}}/></label>
    {ids.length>0&&<div className="shelf-choices">
     <button disabled={p.busy} onClick={()=>go(false)} title="将选中文件添加到当前对话">加入当前</button>
     <button onClick={()=>go(true)} className="shelf-create"><Plus size={14}/>新建对话 ({ids.length})</button>
     <button onClick={()=>setSelection([])} aria-label="取消文件选择"><X size={14}/></button>
    </div>}
+  </>}
+  </div>
+  {files?<>
    <div className="shelf-list">
     {!groups.length&&<p>{p.loading?'正在读取文件…':search?'没有匹配的文件':'可从知识库添加资料'}</p>}
     {groups.map(g=>{
-     const open=!!search.trim()||!collapsed.has(g.key);
+     const open=!collapsed.has(g.key);
      const name=g.label.replace(/^My Desktop \/ /i,'');
      return <div key={g.key} className="shelf-group">
       <button className="shelf-folder" title={g.label} aria-expanded={open} onClick={()=>{

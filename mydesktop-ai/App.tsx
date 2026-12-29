@@ -4510,7 +4510,6 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         zh={lang.startsWith('zh')} running={isProcessing||isRecordingMemoProcessing||formulaConverting}>
           <div className="flex-1 overflow-y-auto px-3 py-3 custom-scrollbar ath-sidebar-scroll">
             <WorkspaceDrawer zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={mode=>openWorkspace(mode)}/>
-            <div ref={setChatShelf} hidden={!chatActive} className="ath-chat-shelf-host"/>
             <SlidingDrawer title="My Desktop" storeKey={chatActive?"ath-chat-desktop-drawer":"athelenena-desktop-drawer"} kind="desktop" defaultOpen={!chatActive} key={chatActive?"chat":"desk"} zh={lang.startsWith('zh')}>
           <div className="ath-drawer-nav">
             <button
@@ -4609,6 +4608,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             })}
               </div>}
             </SlidingDrawer>
+            <div ref={setChatShelf} hidden={!chatActive} className="ath-chat-shelf-host"/>
           </div>
           <div className="ath-account border-t border-slate-900 p-3 bg-slate-950/90">
             <ModelQuotaStrip live={liveModels} onOpen={()=>openWorkspace('models')}/>

@@ -81,7 +81,7 @@
 @media(max-height:600px){.chat-start .chat-center{padding:10px 0}.chat-start .athelenena-mark{--brand-size:48px!important}.ath-chat h1{font-size:20px;margin:3px 0 9px}.chat-disclosure{margin:4px 0}.chat-quick{margin-top:6px}}
 
 /* The file shelf lives in the app's sidebar. Its controls never submit a question. */
-.chat-shelf{border-top:1px solid #e5e7ee;padding:12px 0 6px;font:13px/1.5 Inter,system-ui,sans-serif;color:#444b5f}
+.chat-shelf{border-top:1px solid #e5e7ee;padding:8px 0 6px;font:13px/1.5 Inter,system-ui,sans-serif;color:#444b5f}
 .chat-shelf button,.chat-shelf label{display:flex;align-items:center;gap:7px;cursor:pointer;min-width:0}
 .chat-shelf button:disabled{opacity:.5;cursor:default}
 .chat-shelf small{font-size:11px;font-weight:500;color:#85899c}
@@ -95,7 +95,9 @@
 .shelf-search:focus-within{border-color:#9688e1;background:white}
 .shelf-search input{width:100%;min-width:0;outline:0!important;font-size:12px;background:none;color:#252b43;line-height:20px}
 .shelf-search input::placeholder{color:#8c92a3}
-.shelf-list{max-height:clamp(177px,31vh,440px);overflow:auto;overscroll-behavior:auto;scrollbar-width:thin;scrollbar-color:#d6d9e6 transparent;margin:5px 0}
+.shelf-controls{position:sticky;top:0;z-index:1;background:#f7f8fb;padding:3px 0 1px}
+.shelf-list{margin:4px 0}
+.shelf-group,.shelf-thread{scroll-margin-top:125px}
 .shelf-list p,.shelf-caption{margin:7px 6px;font-size:11px;color:#7e8498;line-height:1.5}
 .shelf-folder{font-weight:560;color:#555b70;padding:6px 9px 6px 5px;font-size:12px;min-height:32px;width:100%;border-radius:8px}
 .shelf-folder svg{color:#7a829a}
