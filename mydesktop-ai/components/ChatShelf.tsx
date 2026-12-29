@@ -1,5 +1,6 @@
+import FileKind from './FileKind';
 import React,{useMemo,useState} from 'react';
-import {Bot,Check,ChevronDown,File,FileText,Folder,FolderOpen,History,ListChecks,MessageSquare,Plus,Search,SquarePen,X} from 'lucide-react';
+import {Check,ChevronDown,Folder,FolderOpen,History,MessageSquare,Plus,Search,SquarePen,X} from 'lucide-react';
 import {groupFiles} from '../services/chatThreads.mjs';
 import type {Resource} from '../services/dialogResources';
 type ShelfThread={id:number;title:string;busy:boolean;empty:boolean};
@@ -41,11 +42,10 @@ export default function ChatShelf(p:Props){
       }}><ChevronDown size={13}/><Folder size={15}/><span>{name}</span><small>{g.items.length}</small></button>
       {open&&g.items.map(f=>{
        const checked=ids.includes(f.id),attached=p.attached.includes(f.id);
-       const Icon=f.id.startsWith('asset:')?Bot:f.id.startsWith('task:')?ListChecks:f.id.startsWith('note:')?FileText:File;
        return <div key={f.id} className="shelf-file" data-on={checked} data-attached={attached}>
         <label title={f.kind+' · '+f.title}>
          <input type="checkbox" aria-label={'选择文件 '+f.title} checked={checked} onChange={()=>toggle(f.id)}/>
-         <i>{checked?<Check size={12}/>:<Icon size={15}/>}</i><span>{f.title||'未命名'}</span>
+         <i>{checked?<Check size={12}/>:<FileKind path={f.folder+'/'+f.title} kind={f.kind} size={15}/>}</i><span>{f.title||'未命名'}</span>
          {attached&&!checked&&<em title="本轮已引用" aria-label="本轮已引用"/>}
         </label>
         <button aria-label={'用「'+f.title+'」新建对话'} title="用此文件新建对话" onClick={()=>p.onNew([f.id])}><SquarePen size={14}/></button>

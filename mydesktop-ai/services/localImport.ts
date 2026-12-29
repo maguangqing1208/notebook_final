@@ -8,7 +8,7 @@ export async function localDataUrl(file:File):Promise<string>{
 export async function readLocalImport(file:File,lang='zh-CN'):Promise<string>{
  if(!file.size||file.size>8000000)throw Error('文件大小必须在 8 MB 以内 / Max 8 MB');
  let value:string;
- if(/\.(txt|md|markdown|csv|tsv|json|log)$/i.test(file.name)||file.type.startsWith('text/'))value=await file.text();
+ if(/\.(txt|md|markdown|csv|tsv|json|log|py|ts|tsx|js|jsx|mjs|yaml|yml|sql|css|html|rs|go|java|cpp|r)$/i.test(file.name)||file.type.startsWith('text/'))value=await file.text();
  else{
   const pdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name),image=/^image\/(png|jpeg|webp)$/.test(file.type),audio=file.type.startsWith('audio/');
   if(!pdf&&!image&&!audio)throw Error('该格式可在压缩归档中保存；文本导入支持 TXT/MD/CSV/JSON/PDF/图片/音频');

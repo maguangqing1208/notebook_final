@@ -107,3 +107,11 @@ Knowledge notes and compressed archives live under one Knowledge Library. Its qu
 - Drag the right edge to adjust the side panel. Drag left to collapse it to a narrow rail or use the header switch. On phones the drawer floats above the editor. Only the preferred desktop width is saved locally.
 - In AI Chat, the Files tab uses the same owner-scoped resource list as the composer. Check files to add them to the current chat or start a separate chat. Each file also has a direct new-chat action. No selection sends a prompt. Summaries and task shortcuts respect the selected references.
 - A new conversation has a separate React key, model selection, question, source IDs, temporary attachments and history. Only explicitly selected files travel with a new conversation. The Conversations tab switches between drafts and replies without canceling work on another thread. Refresh or sign-out clears these in-memory conversations. Save important replies to notes first.
+
+## 项目仓库和文件标头
+
+工作台的项目仓库直接读取现有书柜中的根目录。新仓库包含 agents、bots、skills、src 和 docs，已有目录保持原样。Agent、Bot 的清单，SKILL.md、代码、文档、手写、导图与归档使用不同图形。识别优先使用资产类型与明确文件名，再参考最近的已知父目录。图标不会授权执行文件。对话上传的文本可保存到原目录并引用。
+
+私有是默认状态。正式环境需先在测试库审核并执行 supabase/v2_projects.sql。已登录成员通过 POST /api/registry/projects 操作 list、read、publish 或 private。确认公开只发送勾选的文本快照及项目名，最多 100 份、总计 420 KB，发布前请人工检查隐私。原资料、后续编辑、对话和模型密钥不会自动同步。撤回仅移除平台副本。访问成员可能已下载内容。
+
+私有测试站采用 Site 身份与 D1，使用 site-files 下的两份迁移和服务。推送工具 push_project_file 仅接收经用户授权的相对路径和文本，最多 12 万字符。打开测试站时合并进原工作区，同名保留，按回执去重。本地保存成功后清除服务器上的投递正文。project_file_status 只能查询本人回执。未接收的文件 7 天后不可读取，后续投递或确认时清理。测试站的普通工作区由浏览器保存，请使用自己的浏览器配置文件。公开快照仅对有站点权限的登录用户可读。使用 node --test tests/*.test.mjs 测试，使用 Node 22.13+ 或 24。

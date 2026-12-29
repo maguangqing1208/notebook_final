@@ -13,6 +13,12 @@ export async function registryResources(){
 function noteBody(n:Note){
  const tpl=document.createElement('template');tpl.innerHTML=n.content||'';
  tpl.content.querySelectorAll('script,style,button,iframe,svg').forEach(x=>x.remove());
+ // Preserve indentation and consecutive blank lines in plain imported source files.
+ const div=tpl.content.firstElementChild;
+ if(div?.tagName==='DIV'&&tpl.content.childNodes.length===1&&!div.querySelector(':not(br)')&&!(n.blocks||[]).length&&!n.mindMapData&&!div.attributes.length){
+  div.querySelectorAll('br').forEach(el=>el.replaceWith('\n'));
+  return div.textContent||'';
+ }
  const parts:string[]=[];
  tpl.content.querySelectorAll('[data-photo-ocr],[data-audio-transcript]').forEach(x=>{
   for(const attr of ['data-photo-ocr','data-audio-transcript']){const v=x.getAttribute(attr);if(v)parts.push(v);}

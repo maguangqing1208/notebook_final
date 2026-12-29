@@ -63,6 +63,11 @@ import { HandwritingCanvas, HandwritingCanvasRef } from './components/Handwritin
 import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
 import { geminiService } from './services/geminiService';
 const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
+import ProjectBrowser from './components/ProjectBrowser';
+import {useFileSync} from './components/useFileSync';
+import {templateFolders} from './services/projectFiles.mjs';
+import {folderTrail} from './components/KnowledgeLibrary';
+import FileKind from './components/FileKind';
 import Sidebar from './components/Sidebar';
 import WorkspaceChat, {type ChatRequest} from './components/WorkspaceChat';
 import BrandMark from './components/BrandMark';
@@ -1072,7 +1077,7 @@ const LinkContextMenu = ({
             className="w-full text-left px-2 py-1 text-xs text-slate-300 hover:bg-slate-800 hover:text-white flex items-center gap-2"
             style={{ paddingLeft: `${24 + depth * 12}px` }}
           >
-            <FileText size={11} className="text-indigo-400" />
+            <FileKind path={folderTrail(folders,note.parentId).map(f=>f.name).join('/')+'/'+note.title} size={14} kind={note.type==='handwriting'?'手写':note.type==='mindmap'?'导图':''}/>
             <span className="truncate">{note.title || t.untitled}</span>
           </button>
         ))}
@@ -1117,6 +1122,10 @@ const TreeItem: React.FC<any> = ({
   onDragStart, onDragEnd, onDragOverNote, onDropOnNote, onDropOnFolder, onFolderDragStart, onFolderDragEnd, onFolderDragOver, onDropOnFolderItem, dropTarget, folderDropTarget, draggedFolderId, selectedNoteIds, onNoteRowClick, onContextMenu, deleteFolder, editingNoteId, editingNoteValue, setEditingNoteValue, startNoteEditing, saveNoteRename, t
 }) => {
   const folder = folderById.get(folderId);
+  const ancestors:string[]=[];
+  const seenPaths=new Set();
+  for(let f=folder;f&&!seenPaths.has(f.id);f=folderById.get(f.parentId)){seenPaths.add(f.id);ancestors.unshift(f.name);}
+  const pathPrefix=ancestors.join('/')+'/';
   const [isDragOver, setIsDragOver] = useState(false);
   
   if (!folder) return null;
@@ -1251,7 +1260,7 @@ const TreeItem: React.FC<any> = ({
                   : ''
               } ${selectedNoteIds?.has(note.id) ? 'bg-slate-800/60 text-slate-100' : activeNoteId === note.id ? 'bg-blue-600/20 text-blue-100 font-bold' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/20'}`}
             >
-              {note.type === 'text' ? <FileText size={12} /> : note.type === 'handwriting' ? <PenTool size={12} /> : <Share2 size={12} />}
+              {note.type === 'text' ? <FileKind path={pathPrefix+note.title} size={15} /> : note.type === 'handwriting' ? <PenTool size={12} /> : <Share2 size={12} />}
               {editingNoteId === note.id ? (
                 <input
                   value={editingNoteValue}
@@ -1314,6 +1323,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   useEffect(() => {
     const openWorkspaceLink = () => {
       const hash = window.location.hash;
+      if(hash.startsWith('#project=')){openWorkspace('projects');setWorkspaceLinkRevision(n=>n+1);return;}
       if (!/^#md(clip|agent|import|asset)=/.test(hash)) return;
       setAiWorkspaceModule(hash.startsWith('#mdclip=') ? 'knowledge' : 'assets');
       if(hash.startsWith('#mdasset=')){try{setAssetFocus(decodeURIComponent(hash.slice(9)))}catch{setAssetFocus('')}}else setAssetFocus('');
@@ -1824,6 +1834,17 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                   setActiveNoteId(id); return id;
                 };
 
+  const createRepo=(bookId:string,raw:string)=>{
+    const name=raw.trim();
+    if(!name||!notebooks.some(b=>b.id===bookId)||folders.some(f=>f.notebookId===bookId&&!f.parentId&&f.name.toLocaleLowerCase()===name.toLocaleLowerCase()))return '';
+    const batch=templateFolders(bookId,name,null,()=>crypto.randomUUID()),next=[...folders,...batch];
+    if(!canStoreWorkspace(notes,next))return '';
+    setFolders(next);setExpandedFolders(prev=>new Set([...prev,batch[0].id]));return batch[0].id;
+  };
+  const syncMessage=useFileSync({notes,folders,notebooks,apply:(next,dirs)=>{
+    if(!canStoreWorkspace(next,dirs,notebooks,tasks,false))return false;
+    setFolders(dirs);setNotes(next);return true;
+  },open:id=>{setActiveNoteId(id);setViewMode('notes');}});
   // Task Handlers
   const handleAddTask = (task: ProjectTask) => {
     const nextTasks = [...tasks, task];
@@ -4506,6 +4527,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         </div>
       )}
 
+      {syncMessage&&<div role="status" className="ath-file-notice">{syncMessage}</div>}
       <Sidebar open={sidebarOpen} mobile={isMobile} toggle={setSidebarOpen} newChat={()=>askAbout([])}
         zh={lang.startsWith('zh')} running={isProcessing||isRecordingMemoProcessing||formulaConverting}>
           <div className="flex-1 overflow-y-auto px-3 py-3 custom-scrollbar ath-sidebar-scroll">
@@ -4738,6 +4760,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             <div className="h-full flex flex-col gap-4 relative">
               <div className={`flex-1 flex flex-col bg-slate-950 rounded-[20px] md:rounded-[32px] border border-slate-900 overflow-hidden shadow-2xl relative`}>
                 <div className="p-4 border-b border-slate-900 bg-slate-900/10 flex items-center justify-between">
+                  <FileKind path={folderTrail(folders,activeNote.parentId).map(f=>f.name).join('/')+'/'+activeNote.title} kind={activeNote.type==='handwriting'?'手写':activeNote.type==='mindmap'?'导图':''} size={20}/>
                   <input type="text" value={activeNote.title} onChange={(e) => updateNote(activeNote.id, { title: e.target.value })} className="bg-transparent text-lg md:text-xl font-black focus:outline-none w-full text-white placeholder:text-slate-800" placeholder={t.untitled} />
                 </div>
 
@@ -5056,7 +5079,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             </Suspense>
           ) : viewMode === 'settings' ? (
               <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{t.loading}</div>}>
-                {aiWorkspaceModule==='chat'?null:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={storeCapture} onAsk={askAbout} />}
+                {aiWorkspaceModule==='chat'?null:aiWorkspaceModule==='projects'?<ProjectBrowser key={workspaceLinkRevision} notes={notes} folders={folders} notebooks={notebooks} onCreate={createRepo} onAdd={storeCapture} onAsk={askAbout} onOpen={id=>{setActiveNoteId(id);setViewMode('notes');}} onAsset={openAsset} onFolder={createKnowledgeCategory}/>:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={storeCapture} onAsk={askAbout} />}
               </Suspense>
           ) : <div className="h-full flex items-center justify-center text-slate-800"><Book size={120} className="opacity-10 animate-pulse" /></div>}
         </div>

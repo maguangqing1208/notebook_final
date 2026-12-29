@@ -76,7 +76,9 @@ export default function WorkspaceChat(p:Props){
 // A keyed panel keeps its own draft, history, upload list and pending model calls.
 function ChatSession(p:DeskProps){
  const {live,active,notes,folders,notebooks,tasks,thread,dispatch,remote,loading}=p;
- const [extra,setExtra]=useState<Resource[]>(thread.seed.extra),[ids,setIds]=useState<string[]>(thread.seed.ids);
+ const extra=thread.seed.extra;
+ const [ids,setIds]=useState<string[]>(thread.seed.ids);
+ const [incoming,setIncoming]=useState<Resource|null>(null);
  const [scope,setScope]=useState<Scope>(ids.length?'picked':'none'),[question,setQuestion]=useState(thread.seed.prompt);
  const [first,setFirst]=useState(''),[second,setSecond]=useState(''),[duo,setDuo]=useState(false);
  const [turns,setTurns]=useState<Turn[]>([]),[status,setStatus]=useState(''),[error,setError]=useState('');
@@ -86,7 +88,7 @@ function ChatSession(p:DeskProps){
  const ctrl=useRef<AbortController|null>(null),input=useRef<HTMLTextAreaElement>(null),last=useRef<HTMLDivElement>(null);
  const version=useRef(0);
  useEffect(()=>{
-  if(!active){setPlan(null);setChoose(null);setSave(-1);return;}
+  if(!active){setPlan(null);setChoose(null);setSave(-1);setIncoming(null);return;}
   if(window.innerWidth>=768&&thread.id>1)input.current?.focus({preventScroll:true});
  },[active,thread.id]);
  useEffect(()=>()=>ctrl.current?.abort(),[]);
@@ -171,7 +173,7 @@ function ChatSession(p:DeskProps){
   setStatus('正在读取文件…');setError('');const v=version.current;
   try{
    const item=localFile(file.name,await readLocalImport(file));
-   if(v===version.current){setExtra(old=>[item,...old]);apply([...ids,item.id]);}
+   if(v===version.current){setIncoming(item);setDest(notes.find(n=>n.id===p.current)?.parentId||folders[0]?.id||'');}
   }catch(e){if(v===version.current)setError(message(e));}
   finally{if(v===version.current||!ctrl.current)setStatus('');}
  };
@@ -216,7 +218,7 @@ function ChatSession(p:DeskProps){
      <option value="picked">{ids.length?'已选 '+ids.length+' 份':'指定资料'}</option><option value="whole">全工作区</option>
     </select>
     <button disabled={busy} onClick={()=>pick()}><Files size={15}/>{ids.length?'调整资料':'选择资料'}</button>
-    <label title="上传本地文件"><Paperclip size={17}/><input type="file" aria-label="上传本地文件" disabled={busy} accept={LOCAL_IMPORT_ACCEPT} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void upload(f);}}/></label>
+    <label title="上传本地文件"><Paperclip size={17}/><input type="file" aria-label="上传本地文件" disabled={busy} accept={LOCAL_IMPORT_ACCEPT+',.py,.ts,.tsx,.js,.jsx,.mjs,.yaml,.yml,.sql,.css,.html,.rs,.go,.java,.cpp,.r'} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void upload(f);}}/></label>
     {busy?<button className="chat-send" aria-label="停止" onClick={()=>ctrl.current?.abort()}><Square size={14}/></button>:
      primary?<button className="chat-send" aria-label={demo&&scope!=='whole'?'发送':'预览并发送'} disabled={!question.trim()||loading||duo&&!reviewer} onClick={prepare}><ArrowUp size={21}/></button>:
       <button className="chat-link" onClick={p.onModels}>连接模型</button>}
@@ -273,6 +275,14 @@ function ChatSession(p:DeskProps){
     <h3>本轮资料 · {plan.sources.length} 份</h3><References data={plan}/>
    </div>
    <footer><button onClick={()=>setPlan(null)}>返回调整</button><button className="confirm" onClick={()=>void send(plan)}>{plan.primary.kind==='demo'?'开始演示':'确认发送'}</button></footer>
+  </Sheet>}
+  {incoming&&<Sheet title="添加到项目并引用" close={()=>setIncoming(null)}>
+   <strong>{incoming.title}</strong><p>保存后可在文件树和个人知识库中继续使用。</p>
+   <select aria-label="保存到文件夹" value={dest} onChange={e=>setDest(e.target.value)}>{folders.map(f=><option key={f.id} value={f.id}>{folderLabel(folders,notebooks,f.id)}</option>)}</select>
+   <footer><button onClick={()=>setIncoming(null)}>取消</button><button className="confirm" disabled={!dest} onClick={()=>{
+    const id=p.onCapture({title:incoming.title,body:incoming.text,source_url:'',folderId:dest});
+    setIncoming(null);if(id)apply([...ids,'note:'+id]);else setError('未保存，请检查分类和空间。');
+   }}>保存并引用</button></footer>
   </Sheet>}
   {save>=0&&<Sheet title="存为新笔记" close={()=>setSave(-1)}>
    <p>保存本轮问题、回答和引用标题，保留原笔记。</p>

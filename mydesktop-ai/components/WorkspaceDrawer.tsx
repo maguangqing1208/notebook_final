@@ -1,9 +1,10 @@
 import React, {useEffect, useId, useRef, useState} from 'react';
-import {MessageSquare, Activity, BookOpen, Bot, ChevronDown, Sparkles, GripHorizontal, FolderOpen} from 'lucide-react';
+import {FolderGit2,MessageSquare, Activity, BookOpen, Bot, ChevronDown, Sparkles, GripHorizontal, FolderOpen} from 'lucide-react';
 
-export type WorkspaceModule = 'chat'|'knowledge'|'assets'|'archives'|'models';
+export type WorkspaceModule = 'chat'|'projects'|'knowledge'|'assets'|'archives'|'models';
 export const workspaceItems = (zh:boolean) => [
  {mode:'chat' as const, label:zh?'AI 对话':'AI Chat', icon:MessageSquare},
+ {mode:'projects' as const, label:zh?'项目仓库':'Projects', icon:FolderGit2},
  {mode:'knowledge' as const, label:zh?'个人知识库':'Knowledge base', icon:BookOpen},
  {mode:'assets' as const, label:zh?'Bot / Agent 资产库':'Bot / Agent', icon:Bot},
  {mode:'models' as const, label:zh?'模型与额度':'Models & quotas', icon:Activity},

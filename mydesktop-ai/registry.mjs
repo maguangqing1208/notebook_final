@@ -1,3 +1,4 @@
+import {checkProject} from './services/publicProject.mjs';
 import {generateChat,chatInput} from './dialog-models.mjs';
 import {probeModel,probeProviders} from './model-probe.mjs';
 /** V2 APIs for Cloudflare Worker. Existing auth/workspace data stays unchanged. */
@@ -43,6 +44,29 @@ export async function handleRegistry(request,env,h){
  const anon=getAnon(env);let share=p.match(/^\/api\/registry\/public\/([\da-f-]+)$/i);
  if(m==='GET'&&share){const data=check(await anon.rpc('md_public_manifest',{share_token:mustId(share[1])}));if(!data)throw bad('Share not found or revoked',404);return json(200,data);}
  const {user,token}=await requireUser(request,anon),db=getUserClient(env,token),owner=user.id;
+ if(p==='/api/registry/projects'&&m==='POST'){
+  const a=await jsonBody(request,600000);
+  const table=()=>db.from('ath_shared_projects');
+  if(a.action==='list'){
+   const rows=check(await table().select('id,name,owner_id,folder,updated').order('updated',{ascending:false}).limit(200));
+   return json(200,{projects:rows.map(({id,name,owner_id,folder,updated})=>({id,name,updated,folder:owner_id===owner?folder:null}))});
+  }
+  if(a.action==='read'){
+   const row=check(await table().select('id,name,updated,files').eq('id',mustId(a.id)).maybeSingle());
+   if(!row)throw bad('项目已转为私有或链接无效。',404);
+   return json(200,row);
+  }
+  if(a.action==='private'){
+   const result=check(await table().delete().eq('id',mustId(a.id)).eq('owner_id',owner).select('id'));
+   if(!result.length)throw bad('仅发布者可撤回。',403);
+   return json(200,{ok:true});
+  }
+  if(a.action==='publish'){
+   const data=checkProject(a);
+   return json(200,check(await table().upsert({...data,owner_id:owner,updated:Date.now()},{onConflict:'owner_id,folder'}).select('id').single()));
+  }
+  throw bad('Invalid project operation');
+ }
  if(p==='/api/registry/dialog'&&m==='GET'){
    const ready=!!(model(env)&&ai(env));
    return json(200,{model:ready?model(env):null});
