@@ -1841,6 +1841,13 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     if(!canStoreWorkspace(notes,next))return '';
     setFolders(next);setExpandedFolders(prev=>new Set([...prev,batch[0].id]));return batch[0].id;
   };
+  const importProject=(batch:{id:string;notes:Note[];folders:FolderType[]},commit:boolean)=>{
+    const first=batch.folders[0];
+    if(!notebooks.some(n=>n.id===first.notebookId)||folders.some(f=>!f.parentId&&f.notebookId===first.notebookId&&f.name.trim().toLowerCase()===first.name.trim().toLowerCase()))throw Error('该书柜中已有同名仓库，请修改名称。');
+    const nextNotes=[...batch.notes,...notes],nextFolders=[...folders,...batch.folders];
+    if(!canStoreWorkspace(nextNotes,nextFolders,notebooks,tasks,false))throw Error('空间不足，未写入文件。请先释放空间。');
+    if(commit){setFolders(nextFolders);setNotes(nextNotes);setExpandedFolders(prev=>new Set([...prev,batch.id]));}
+  };
   const syncMessage=useFileSync({notes,folders,notebooks,apply:(next,dirs)=>{
     if(!canStoreWorkspace(next,dirs,notebooks,tasks,false))return false;
     setFolders(dirs);setNotes(next);return true;
@@ -5079,7 +5086,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             </Suspense>
           ) : viewMode === 'settings' ? (
               <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{t.loading}</div>}>
-                {aiWorkspaceModule==='chat'?null:aiWorkspaceModule==='projects'?<ProjectBrowser key={workspaceLinkRevision} notes={notes} folders={folders} notebooks={notebooks} onCreate={createRepo} onAdd={storeCapture} onAsk={askAbout} onOpen={id=>{setActiveNoteId(id);setViewMode('notes');}} onAsset={openAsset} onFolder={createKnowledgeCategory}/>:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={storeCapture} onAsk={askAbout} />}
+                {aiWorkspaceModule==='chat'?null:aiWorkspaceModule==='projects'?<ProjectBrowser key={workspaceLinkRevision} notes={notes} folders={folders} notebooks={notebooks} onCreate={createRepo} onImport={importProject} onAdd={storeCapture} onAsk={askAbout} onOpen={id=>{setActiveNoteId(id);setViewMode('notes');}} onAsset={openAsset} onFolder={createKnowledgeCategory}/>:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={storeCapture} onAsk={askAbout} />}
               </Suspense>
           ) : <div className="h-full flex items-center justify-center text-slate-800"><Book size={120} className="opacity-10 animate-pulse" /></div>}
         </div>

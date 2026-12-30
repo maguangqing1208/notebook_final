@@ -5,8 +5,8 @@ html body{background:#f4f6fa!important;color:var(--ath-ink)!important}
 .athelenena-mark{--brand-size:44px;--glance:0%;width:var(--brand-size);height:var(--brand-size);flex:none;display:inline-block;position:relative;vertical-align:middle;user-select:none}
 .ath-plush-star,.ath-plush-star img{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ath-plush-star{transform-origin:50% 68%;filter:drop-shadow(0 2px 1.5px #5c3ba21a)}
-.ath-dot-eye{position:absolute;width:9%;height:19%;top:42%;background:#000;border-radius:50%;translate:var(--glance) 0;transition:translate .7s ease-out}
-.ath-dot-eye.left{left:28.3%}.ath-dot-eye.right{right:28.3%}
+.ath-dot-eye{position:absolute;width:12%;height:24%;top:39.5%;background:#000;border-radius:50%;translate:var(--glance) 0;transition:translate .7s ease-out}
+.ath-dot-eye.left{left:26.8%}.ath-dot-eye.right{right:26.8%}
 @media(prefers-reduced-motion:no-preference){
  .ath-dot-eye{animation:plush-blink 10s ease-in-out infinite}
  .athelenena-mark[data-running=true] .ath-plush-star{animation:plush-think 3.8s ease-in-out infinite}

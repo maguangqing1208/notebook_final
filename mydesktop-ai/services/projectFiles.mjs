@@ -59,3 +59,27 @@ export function uniqueProjectTitle(name,siblings){
  while(used.has(title.toLowerCase()))title=stem+' ('+(num++)+')'+suffix;
  return title;
 }
+
+// Build a detached workspace tree in memory, then let the caller check the whole quota before saving.
+export function forkTree(snapshot,bookId,raw,uuid,now){
+ const name=raw.trim();
+ if(!name||name.length>120||/[\\/\x00-\x1f]/.test(name)||['.','..'].includes(name))throw Error('请使用不含斜线的仓库名称。');
+ const root={id:uuid(),notebookId:bookId,parentId:null,name,color:'#6650c5'};
+ const folders=[root],notes=[],dirs=new Map([['',root.id]]);
+ const escape=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ for(const f of snapshot.files){
+  const parts=f.path.split('/'),title=parts.pop();
+  if(!title||parts.length>24||parts.some(x=>!x||x==='.'||x==='..'))throw Error('文件路径无效或超过 24 层。');
+  let path='',parentId=root.id;
+  for(const part of parts){
+   path+='/'+part;
+   if(!dirs.has(path)){
+    const folder={id:uuid(),parentId,notebookId:bookId,name:part,color:'#7765ce'};
+    folders.push(folder);dirs.set(path,folder.id);
+   }
+   parentId=dirs.get(path);
+  }
+  notes.push({id:uuid(),parentId,title,type:'text',content:'<div>'+escape(f.text).replace(/\r?\n/g,'<br />')+'</div>',tags:[],updatedAt:now,blocks:[]});
+ }
+ return {id:root.id,folders,notes};
+}

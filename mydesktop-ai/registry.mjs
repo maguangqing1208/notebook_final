@@ -1,4 +1,4 @@
-import {checkProject} from './services/publicProject.mjs';
+import {checkProject,projectMark,publicAlias} from './services/publicProject.mjs';
 import {generateChat,chatInput} from './dialog-models.mjs';
 import {probeModel,probeProviders} from './model-probe.mjs';
 /** V2 APIs for Cloudflare Worker. Existing auth/workspace data stays unchanged. */
@@ -49,8 +49,16 @@ export async function handleRegistry(request,env,h){
   const table=()=>db.from('ath_shared_projects');
   if(a.action==='list'){
    const offset=Number.isSafeInteger(a.offset)&&a.offset>0?a.offset:0;
-   const rows=check(await table().select('id,name,owner_id,folder,updated').order('updated',{ascending:false}).order('id').range(offset,offset+200));
-   return json(200,{partial:rows.length>200,projects:rows.slice(0,200).map(({id,name,owner_id,folder,updated})=>({id,name,updated,folder:owner_id===owner?folder:null}))});
+   const rows=check(await db.rpc('ath_project_directory').order('updated',{ascending:false}).order('id').range(offset,offset+50));
+   return json(200,{partial:rows.length>50,projects:rows.slice(0,50)});
+  }
+  if(a.action==='mark'){
+   const {kind,value}=projectMark(a),project_id=mustId(a.id);
+   if(!check(await table().select('id').eq('id',project_id).maybeSingle()))throw bad('项目已撤回。',404);
+   const marks=db.from('ath_project_marks');
+   if(value)check(await marks.upsert({project_id,kind,user_id:owner},{onConflict:'project_id,kind,user_id',ignoreDuplicates:true}));
+   else check(await marks.delete().eq('project_id',project_id).eq('user_id',owner).eq('kind',kind));
+   return json(200,{ok:true});
   }
   if(a.action==='read'){
    const row=check(await table().select('id,name,updated,files').eq('id',mustId(a.id)).maybeSingle());
@@ -64,6 +72,8 @@ export async function handleRegistry(request,env,h){
   }
   if(a.action==='publish'){
    const data=checkProject(a);
+   const alias=publicAlias(a.alias);
+   check(await db.from('ath_creator_profiles').upsert({owner_id:owner,display_name:alias},{onConflict:'owner_id',ignoreDuplicates:!alias}));
    return json(200,check(await table().upsert({...data,owner_id:owner,updated:Date.now()},{onConflict:'owner_id,folder'}).select('id').single()));
   }
   throw bad('Invalid project operation');

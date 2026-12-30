@@ -59,3 +59,33 @@
 .ath-repos article.repo-box{scroll-margin:15px}
 .ath-repos .repo-entry button:first-child{font-weight:500}
 .ath-repos .repo-entry button[aria-expanded=true]{color:#5d43b3}
+.ath-repos .community-search,.community nav,.community-actions,.community-count,.community-card,.community-kinds,.community-info>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ath-repos .community-search label{flex:1 1 220px;border:1px solid #d9deeb;border-radius:10px;background:white;padding:0 12px;color:#697188}
+.ath-repos .community-search label:focus-within{outline:2px solid #9185d9}
+.ath-repos .community-search input[type=search]{flex:1;border:none;padding:10px 0;outline:none;box-shadow:none}
+.ath-repos .community-search select{padding:10px}
+.ath-repos .community nav{margin:16px 0 18px;gap:4px}
+.ath-repos .community nav button{background:transparent;border-color:transparent;border-radius:8px;color:#5b6377;padding:7px 12px;font-weight:500}
+.ath-repos .community nav button[aria-pressed=true]{background:#e5e1fa;color:#5034ad;font-weight:650}
+.ath-repos .community nav button:hover{background:#ecebf8}
+.community-count{font-size:12px;color:#637086;justify-content:space-between;padding:1px 2px 9px}
+.ath-repos .community-card,.repo-copies{padding:17px 20px;background:#fff;border:1px solid #dfe3ec;border-radius:13px;margin:0 0 11px;gap:14px;justify-content:space-between;box-shadow:0 1px 4px #36447305}
+.community-info{flex:1 1 230px;min-width:0}
+.ath-repos .community-card .community-title,.ath-repos .community-card .author,.ath-repos .community-card .withdraw{border:0;padding:0;background:none;overflow-wrap:anywhere}
+.ath-repos .community-card .community-title{font-size:17px;color:#3d3191;font-weight:650}
+.ath-repos .community-card .community-title:hover,.ath-repos .community-card .author:hover{text-decoration:underline}
+.ath-repos .community-card .author{font-size:12px;font-weight:500;color:#56617b;margin:5px 0;gap:4px}
+.ath-repos .community-card .withdraw{margin:7px 0 0 auto;font-size:12px;color:#87535d}
+.ath-repos .community-card .sample{padding:1px 7px;background:#f1f2f8;font-size:11px;border-radius:6px}
+.ath-repos .community-card .rank{display:grid;place-items:center;color:#74511a;border:1px solid #f2dfbb;background:#fff8e9;font-size:14px;width:29px;height:29px;border-radius:50%;align-self:flex-start}
+.community-kinds{margin-top:6px}
+.ath-repos .community-actions{gap:6px}
+.ath-repos .community-actions button{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px;padding:7px 10px;gap:5px}
+.ath-repos .community-actions button[aria-pressed=true].star{color:#965800;background:#fff5db;border-color:#edcf87}
+.ath-repos .community-actions button[aria-pressed=true].bookmark{color:#5733b5;background:#f1ebff;border-color:#d7c9ff}
+.ath-repos .community .empty{background:white;border-radius:12px;padding:42px 12px;text-align:center}
+.repo-copies summary{cursor:pointer;color:#574098;font-weight:600}
+.repo-copies strong{flex:1}
+.ath-repos .repo-copies .repo-entry{padding:8px 0;gap:10px;flex-wrap:wrap}
+.ath-repos .repo-pop p{margin:0}
+@media(max-width:720px){.ath-repos .community-card{padding:14px}.ath-repos .community-search select{flex:auto}.ath-repos .community nav button{padding:7px 8px}.ath-repos .community-actions button{padding:7px}.community-info{flex-basis:180px}}

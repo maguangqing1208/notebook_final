@@ -40,7 +40,7 @@ test('resizable drawer uses bounded widths and the black-eyed star has no mouth 
  assert.equal(panelWidth(440),422);assert.equal(panelWidth(198),262);assert.equal(panelWidth(null),298);
  const icon=read('public/athelenena.svg'),base=read('public/athelenena-star.svg');
  for(const svg of [icon,base])assert.doesNotMatch(svg,/#ffb2d2|#f9adc9|#472a70|fill="white"/i);
- assert.match(icon,/fill="#000"/);assert.match(icon,/rx="5.76" ry="12.16"/);assert.equal(icon.match(/<ellipse/g).length,2);
- assert.match(read('public/athelenena-brand.css'),/\.ath-dot-eye\{position:absolute;width:9%;height:19%;[^}]*background:#000;/);
+ assert.match(icon,/fill="#000"/);assert.match(icon,/rx="7.68" ry="15.36"/);assert.equal(icon.match(/<ellipse/g).length,2);
+ assert.match(read('public/athelenena-brand.css'),/\.ath-dot-eye\{position:absolute;width:12%;height:24%;[^}]*background:#000;/);
  assert.match(read('components/WorkspaceChat.tsx'),/ChatSession key=\{thread.id\}/);
 });
