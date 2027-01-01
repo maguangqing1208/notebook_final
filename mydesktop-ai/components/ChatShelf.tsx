@@ -19,8 +19,8 @@ export default function ChatShelf(p:Props){
  return <section aria-label="对话资料与记录" className="chat-shelf">
   <div className="shelf-controls">
   <div className="shelf-tabs">
-   <button aria-pressed={files} onClick={()=>p.setPane('files')}><FolderOpen size={15}/>文件</button>
-   <button aria-pressed={!files} onClick={()=>p.setPane('threads')}><History size={15}/>会话 <small>{p.threads.length}</small></button>
+   <button aria-pressed={files} onClick={()=>p.setPane('files')}><FolderOpen size={15}/>引用文件</button>
+   <button aria-pressed={!files} onClick={()=>p.setPane('threads')}><History size={15}/>对话记录 <small>{p.threads.length}</small></button>
   </div>
   {files&&<><label className="shelf-search"><Search size={15}/><input type="search" aria-label="搜索对话文件" placeholder="搜索文件" value={search} onChange={e=>{setSearch(e.target.value);setCollapsed(new Set());}}/></label>
    {ids.length>0&&<div className="shelf-choices">

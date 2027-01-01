@@ -1,5 +1,5 @@
 import {createPortal} from 'react-dom';
-import {Network,SlidersHorizontal,SquarePen} from 'lucide-react';
+import {SlidersHorizontal,SquarePen} from 'lucide-react';
 import FileKind from './FileKind';
 import React,{useEffect,useMemo,useState} from 'react';
 import {Archive,Book,BookOpen,ChevronDown,ChevronRight,FileText,Folder,FolderPlus,Link2,PenLine,Plus,Search,Share2,Tag,Upload,RefreshCw,X} from 'lucide-react';
@@ -75,7 +75,7 @@ export default function KnowledgeLibrary(p:Props){
  const submitCreate=(e:React.FormEvent)=>{e.preventDefault();if(!name.trim())return;let id:string|null;if(creator==='notebook'){id=p.onCreateNotebook(name);if(id){navigate(id);setCreator(null);return;}}else{id=p.onCreateCategory(targetNb,scope.notebookId===targetNb?scope.folderId||null:null,name);if(id){navigate(targetNb,id);setCreator(null);return;}}setCreateError('无法保存，请检查分类名称和剩余空间。');};
  const attached=chosen?p.links.filter(l=>l.note_id===chosen.id):[];
  const tree=   <aside className="kb-tree"><div className="kb-tree-header"><strong>文件夹</strong><button className="kb-icon" title="新建书柜" aria-label="新建书柜" onClick={()=>openCreator('notebook')}><Plus size={18}/></button></div>
-    <button className="kb-tree-select kb-tree-root" data-active={!scope.notebookId&&!scope.folderId} onClick={()=>navigate('')}><BookOpen size={16}/><span>全部笔记</span><small>{notes.length}</small></button>
+    <button className="kb-tree-select kb-tree-root" data-active={!scope.notebookId&&!scope.folderId} onClick={()=>navigate('')}><BookOpen size={16}/><span>全部资料</span><small>{notes.length}</small></button>
     {notebooks.map(nb=><div key={nb.id}><div className="kb-tree-line"><button className="kb-tree-toggle" aria-label={(collapsed.has(nb.id)?'展开 ':'收起 ')+nb.name} aria-expanded={!collapsed.has(nb.id)} onClick={()=>toggle(nb.id)}>{collapsed.has(nb.id)?<ChevronRight size={14}/>:<ChevronDown size={14}/>}</button><button className="kb-tree-select" data-active={scope.notebookId===nb.id&&!scope.folderId} aria-current={scope.notebookId===nb.id&&!scope.folderId?'location':undefined} onClick={()=>navigate(nb.id)}><BookOpen size={15}/><span>{nb.name}</span><small>{notebookCount(nb.id)}</small></button></div>{!collapsed.has(nb.id)&&rootFolders(nb.id).map(f=>treeFolder(f,1,new Set()))}</div>)}
     <button className="kb-tree-add" disabled={!notebooks.length} onClick={()=>openCreator('folder')}><FolderPlus size={15}/>{scope.folderId?'新建子分类':'新建分类'}</button>
     {creator&&<form className="kb-create" onSubmit={submitCreate}><strong>{creator==='notebook'?'新建书柜':scope.folderId?'新建子分类':'新建分类'}</strong>{creator==='folder'&&<><label>所属书柜<select value={targetNb} onChange={e=>setTargetNb(e.target.value)}>{notebooks.map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label><small>保存至 {scope.notebookId===targetNb&&scope.folderId?folderLabel(folders,notebooks,scope.folderId):notebooks.find(n=>n.id===targetNb)?.name||'书柜'}</small></>}<input autoFocus aria-label="分类或书柜名称" placeholder="输入名称" maxLength={100} value={name} onChange={e=>setName(e.target.value)}/>{createError&&<p role="alert">{createError}</p>}<div className="kb-actions"><button className="kb-button kb-primary" type="submit" disabled={!name.trim()||(creator==='folder'&&!targetNb)}>创建</button><button type="button" className="kb-button" onClick={()=>setCreator(null)}>取消</button></div></form>}
@@ -83,9 +83,9 @@ export default function KnowledgeLibrary(p:Props){
  return <div className="kb note-library" data-reading={mobileRead&&!!chosen}>
   {p.dock?createPortal(tree,p.dock):<details className="mobile-fold"><summary>文件夹与书柜</summary>{tree}</details>}
   <header className="kb-header">
-   <div><h1>{trail.at(-1)?.name||activeNb?.name||'全部笔记'}<small>{visibleNotes.length}</small></h1></div>
+   <div><h1>{trail.at(-1)?.name||activeNb?.name||'全部资料'}<small>{visibleNotes.length}</small></h1></div>
    <div className="kb-actions">
-    <button className="kb-button" onClick={p.graph} title="关系图"><Network size={15}/>关系图</button>
+
     <button className="kb-button" onClick={p.onCapture}><Plus size={15}/>收集</button>
     <label className="kb-button kb-upload"><Upload size={15}/>上传<input aria-label="本地上传知识资料" type="file" accept={p.uploadAccept} disabled={p.busy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(file)p.onUpload(file);}}/></label><button className="kb-button kb-icon export-note" title="导出 ZIP" aria-label="导出 ZIP" disabled={p.busy} onClick={p.onExport}><Archive size={15}/></button><button className="kb-button kb-icon" title="刷新资料" aria-label="刷新资料" onClick={p.onRefresh} disabled={p.busy}><RefreshCw size={16}/></button>
     <button className="kb-button kb-primary" disabled={!dest} title={dest?'新建笔记':'请先新建分类'} onClick={()=>p.newText(dest)}><SquarePen size={15}/>新建笔记</button>

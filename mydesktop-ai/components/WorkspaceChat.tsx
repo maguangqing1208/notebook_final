@@ -16,7 +16,7 @@ import {startDesk,threadReducer,mergeReferences} from '../services/chatThreads.m
 import './WorkspaceChat.css';
 
 export type ChatRequest={ids:string[];prompt:string;text:string};
-type Props={shelf:HTMLDivElement|null;onReturn:()=>void;onTitle:(title:string)=>void;active:boolean;request:ChatRequest|null;live:LiveModels;notes:Note[];tasks:ProjectTask[];folders:Folder[];notebooks:Notebook[];
+type Props={panel?:{pane:'files'|'threads'}|null;shelf:HTMLDivElement|null;onReturn:()=>void;onTitle:(title:string)=>void;active:boolean;request:ChatRequest|null;live:LiveModels;notes:Note[];tasks:ProjectTask[];folders:Folder[];notebooks:Notebook[];
  current:string|null;onModels:()=>void;onCapture:(draft:{title:string;body:string;source_url:string;folderId:string})=>string|false;
  onOpenNote:(id:string)=>void;onOpenAsset:(id:string)=>void};
 type Scope='none'|'picked'|'whole';
@@ -55,6 +55,7 @@ export default function WorkspaceChat(p:Props){
  const [remote,setRemote]=useState<Awaited<ReturnType<typeof registryResources>>>(empty);
  const [loading,setLoading]=useState(false),[refresh,setRefresh]=useState(0);
  const handled=useRef<ChatRequest|null>(null);
+ useEffect(()=>{if(p.panel)setPane(p.panel.pane)},[p.panel]);
  useEffect(()=>{
   if(!active)return;
   let alive=true;setLoading(true);
@@ -281,7 +282,7 @@ function ChatSession(p:DeskProps){
    <footer><button onClick={()=>setPlan(null)}>返回调整</button><button className="confirm" onClick={()=>void send(plan)}>{plan.primary.kind==='demo'?'开始演示':'确认发送'}</button></footer>
   </Sheet>}
   {incoming&&<Sheet title="添加到项目并引用" close={()=>setIncoming(null)}>
-   <strong><FileKind path={incoming.title} label/> {incoming.title}</strong><p>保存后可在文件树和个人知识库中继续使用。</p>
+   <strong><FileKind path={incoming.title} label/> {incoming.title}</strong><p>保存后可在文件树和知识库中继续使用。</p>
    <select aria-label="保存到文件夹" value={dest} onChange={e=>setDest(e.target.value)}>{folders.map(f=><option key={f.id} value={f.id}>{folderLabel(folders,notebooks,f.id)}</option>)}</select>
    <footer><button onClick={()=>setIncoming(null)}>取消</button><button className="confirm" disabled={!dest} onClick={()=>{
     const id=p.onCapture({title:incoming.title,body:incoming.text,source_url:'',folderId:dest});
@@ -291,7 +292,7 @@ function ChatSession(p:DeskProps){
   {save>=0&&<Sheet title="存为新笔记" close={()=>setSave(-1)}>
    <p>保存本轮问题、回答和引用标题，保留原笔记。</p>
    <select aria-label="笔记保存位置" value={dest} onChange={e=>setDest(e.target.value)}>{folders.map(f=><option key={f.id} value={f.id}>{folderLabel(folders,notebooks,f.id)}</option>)}</select>
-   {!folders.length&&<p>请先在个人知识库新建分类。</p>}
+   {!folders.length&&<p>请先在知识库新建分类。</p>}
    <footer><button onClick={()=>setSave(-1)}>取消</button><button className="confirm" disabled={!dest} onClick={store}>保存笔记</button></footer>
   </Sheet>}
  </section>;

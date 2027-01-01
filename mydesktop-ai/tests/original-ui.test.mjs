@@ -9,8 +9,10 @@ test('original AI Workspace contains V2 modules without a separate vault or reco
  const drawer=load('components/WorkspaceDrawer.tsx');
  for(const mode of ['knowledge','assets','models'])assert.ok(drawer.includes("mode:'"+mode+"'"));
  assert.ok(!drawer.includes("mode:'summary'"));
- assert.match(drawer,/all.slice\(0,3\)/);
- assert.match(drawer,/aria-label=\{zh\?'资料库视图'/);
+ assert.match(drawer,/areas\.map/);
+ assert.match(drawer,/subviews\[area\]\.map/);
+ assert.match(app,/<WorkspaceTabs /);
+ assert.match(app,/aria-label="功能导航"/);
  assert.doesNotMatch(vault,/knowledge-tabs/);
  assert.match(app,/viewMode==='notes'&&<div className="ath-desktop-tree"/);
  assert.match(app,/ModelQuotaStrip/);
@@ -20,7 +22,7 @@ test('original AI Workspace contains V2 modules without a separate vault or reco
  assert.doesNotMatch(vault,/RecognitionPanel|识别接口/);
  assert.doesNotMatch(app,/aiWorkspaceUnlocked/);
  assert.doesNotMatch(app,/aiWorkspaceModule !== 'home'|ath-home-hero|ath-module-card/);
- assert.match(app,/<SlidingDrawer title="My Desktop"/);
+ assert.match(app,/<SlidingDrawer title=.*创作工具/);
  assert.match(app,/onCreateCategory=\{createKnowledgeCategory\}/);
  assert.match(vault,/note_ids:visibleNotes.map/);
  const library=load('components/KnowledgeLibrary.tsx');

@@ -158,3 +158,40 @@ html body .simple-workspace .ath-topbar>div:last-child{background:transparent!im
 .note-graph svg g[role=button]:is(:hover,:focus) text{fill:#583bc0;font-weight:700!important}
 .note-graph svg g[role=button]:is(:hover,:focus) circle{stroke:#c6bef8;stroke-width:5px}
 @media(max-width:850px){.note-graph header span{display:none}}
+/* Four destinations stay visible. Only the active area contributes its own tools. */
+.simple-workspace .simple-nav .ath-drawer-item small{margin-left:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#72798b;font-weight:400}
+.simple-workspace .simple-nav .ath-drawer-item[aria-current] small{color:#6255ad}
+.simple-workspace .category-tabs{display:flex;gap:22px;flex:none;padding:0 25px;overflow:auto;background:white;border-bottom:1px solid var(--hair);scrollbar-width:thin}
+.simple-workspace .category-tabs button{display:flex;align-items:center;gap:7px;color:#5c6579;cursor:pointer;white-space:nowrap;font-size:14px;font-weight:500;padding:12px 3px 10px;border-bottom:2px solid transparent}
+.simple-workspace .category-tabs button:hover,.simple-workspace .category-tabs button[aria-current]{color:var(--iris)}
+.simple-workspace .category-tabs button[aria-current]{font-weight:630;border-color:var(--iris)}
+.simple-workspace .ath-main .category-jump{border-color:transparent;font-size:14px}
+.simple-workspace .ath-main .simple-jump{font-size:14px;min-height:34px}
+.simple-context .simple-explore h3{font-size:12px;color:#747c92;margin:2px 12px 6px;font-weight:500}
+.simple-context .simple-explore [role=group]+[role=group]{margin-top:14px}
+.simple-workspace .simple-explore button.ath-drawer-item{font-size:14px}
+.simple-workspace .simple-context .simple-explore [role=group]{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.simple-workspace .simple-context .simple-explore [role=group] h3{grid-column:1/-1}
+.simple-workspace .ath-repos .simple-explore [role=group]{display:flex;align-items:center;gap:2px}
+.simple-workspace .ath-repos .simple-explore [role=group]+[role=group]{padding-left:6px;border-left:1px solid var(--hair)}
+.simple-workspace .ath-repos p.shared-folder-note{font-size:14px;color:#626c81;line-height:1.65;margin:0 0 15px}
+.simple-dialog[data-menu=true]{width:min(644px,94vw)}
+.simple-dialog .quick-inner .find-switch{font-size:13px;color:var(--iris);gap:5px;padding:6px 8px;white-space:nowrap;background:#f5f4fc;flex:none}
+.quick-results .quick-category{margin-left:auto;color:#687288;font-size:12px}
+.quick-results .feature-group{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:13px 10px;align-items:baseline}
+.quick-results .feature-group+.feature-group{border-top:1px solid #f0eff4}
+.quick-results .feature-group h4{font-size:14px;font-weight:600;color:#303752;margin:0 0 0 5px}
+.quick-results .feature-group>div{display:flex;flex-wrap:wrap;gap:5px}
+.quick-results .feature-group button{width:auto;font-size:14px;padding:8px 11px}
+.quick-results .feature-group button:hover,.quick-results .feature-group button:focus-visible{background:#eeeafb;color:#5643aa}
+@media(max-width:660px){
+ .simple-workspace .category-tabs{padding:0 10px;gap:12px;justify-content:space-around}
+ .simple-workspace .category-tabs button{padding:11px 1px;gap:5px}
+ .quick-inner>label{gap:4px;padding:10px 7px}
+ .quick-results .feature-group{display:block;padding:11px 5px}
+ .quick-results .feature-group h4{margin:0 6px 5px}
+ .quick-results .feature-group button{padding:8px 7px}
+ .simple-workspace .ath-main .simple-jump{padding:5px}
+ .simple-workspace .ath-repos .simple-explore [role=group]+[role=group]{border:none;padding-left:0}
+}
+@media(max-width:390px){.simple-workspace .category-tabs button svg,.simple-dialog button.find-switch svg{display:none}}

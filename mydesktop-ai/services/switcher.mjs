@@ -13,11 +13,25 @@ export function quickSearch(items,query){
 }
 export function quickCommands(commands,query){
  const q=query.trim();
- if(!q)return commands.slice(0,3);
+ if(!q){
+  const priority=commands.filter(c=>c.quick).sort((a,b)=>a.quick-b.quick);
+  return (priority.length?priority:commands).slice(0,3);
+ }
  const term=q.replace(/^>/,'').trim().toLowerCase();
- return commands.filter(c=>(c.title+' '+c.keywords).toLowerCase().includes(term));
+ return commands.filter(c=>(c.title+' '+(c.group||'')+' '+c.keywords).toLowerCase().includes(term));
 }
+// Global navigation is grouped by the job, never by storage location.
+export const areas = ['chat','knowledge','projects','discover'];
+export const subviews = {
+ knowledge:['knowledge','graph','archives'],
+ projects:['projects','assets','timeline'],
+};
 export function navigationArea(mode){
- if(mode==='discover'||mode==='chat'||mode==='models')return mode;
- return 'knowledge';
+ if(mode==='models'||mode==='chat'||mode==='discover')return mode;
+ return subviews.projects.includes(mode)?'projects':'knowledge';
 }
+export const discoveryGroups=[
+ {label:'搜索',items:[['all','公开项目'],['users','用户']]},
+ {label:'排行榜',items:[['starTop','点星榜'],['saveTop','收藏榜']]},
+ {label:'个人清单',items:[['stars','我的点星'],['saved','我的收藏']]},
+];

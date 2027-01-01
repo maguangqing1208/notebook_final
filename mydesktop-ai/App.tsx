@@ -1,7 +1,7 @@
 ﻿
 import React, { useState, useMemo, useRef, useEffect, lazy, Suspense } from 'react';
 import { 
-  Plus, 
+  LayoutGrid, Plus,
   FileText, 
   PenTool, 
   Calendar, 
@@ -73,7 +73,8 @@ import WorkspaceChat, {type ChatRequest} from './components/WorkspaceChat';
 import BrandMark from './components/BrandMark';
 import {QuickFind,NoteLinks} from './components/QuickFind';
 import './components/SimpleLayout.css';
-import WorkspaceDrawer, { SlidingDrawer, workspaceItems, type WorkspaceModule } from './components/WorkspaceDrawer';
+import {discoveryGroups} from './services/switcher.mjs';
+import WorkspaceDrawer, { SlidingDrawer, WorkspaceTabs, workspaceItems, type Destination, type WorkspaceModule } from './components/WorkspaceDrawer';
 import {useLiveModels} from './components/useLiveModels';
 import ModelHub,{ModelQuotaStrip,loadHub,storeHub,type HubData} from './components/ModelHub';
 import StorageUpgrade, { type StorageStatus, FREE_STORAGE_BYTES } from './components/StorageUpgrade';
@@ -285,7 +286,7 @@ const TRANSLATIONS = {
     aiWorkspaceUpgradePay: 'AI工作台升级付费',
     aiWorkspaceFeatureLocked: 'AI 工作台功能免费开放，空间超过30M需升级。',
     rootFolderName: '我的笔记本',
-    aiWorkspacePersonalKb: '个人知识库',
+    aiWorkspacePersonalKb: '知识库',
     aiWorkspaceMagicSummary: '魔法总结助手',
     aiWorkspaceCollab: '协同助手',
     handwriting: '手写',
@@ -1351,7 +1352,10 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const [formatVisible,setFormatVisible]=useState(false);
   const [contextPanel,setContextPanel]=useState<HTMLDivElement|null>(null);
   const dock=sidebarOpen&&!isMobile?contextPanel:null;
-  const inLibrary=viewMode!=='settings'||['knowledge','assets','archives','projects'].includes(aiWorkspaceModule);
+  const destination:Destination=viewMode==='settings'?aiWorkspaceModule:viewMode==='graph'?'graph':viewMode==='timeline'?'timeline':'knowledge';
+  const inLibrary=destination==='knowledge';
+  const [chatPanel,setChatPanel]=useState<{pane:'files'|'threads'}|null>(null);
+  const [discoverPanel,setDiscoverPanel]=useState<{section:string}|null>(null);
   const openFind=(q='')=>{setSearchKeyword(q);setSearchOpen(true);setLangOpen(false)};
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -1759,7 +1763,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   };
   const importProject=(batch:{id:string;notes:Note[];folders:FolderType[]},commit:boolean)=>{
     const first=batch.folders[0];
-    if(!notebooks.some(n=>n.id===first.notebookId)||folders.some(f=>!f.parentId&&f.notebookId===first.notebookId&&f.name.trim().toLowerCase()===first.name.trim().toLowerCase()))throw Error('该书柜中已有同名仓库，请修改名称。');
+    if(!notebooks.some(n=>n.id===first.notebookId)||folders.some(f=>!f.parentId&&f.notebookId===first.notebookId&&f.name.trim().toLowerCase()===first.name.trim().toLowerCase()))throw Error('该书柜中已有同名项目，请修改名称。');
     const nextNotes=[...batch.notes,...notes],nextFolders=[...folders,...batch.folders];
     if(!canStoreWorkspace(nextNotes,nextFolders,notebooks,tasks,false))throw Error('空间不足，未写入文件。请先释放空间。');
     if(commit){setFolders(nextFolders);setNotes(nextNotes);setExpandedFolders(prev=>new Set([...prev,batch.id]));}
@@ -4165,17 +4169,28 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     sharedTreeProps.createNote(parent,'text');
   };
   const graph=()=>{setViewMode('graph');finishSidebarAction()};
+  const visit=(mode:Destination)=>{
+    if(mode==='graph'||mode==='timeline'){setViewMode(mode);finishSidebarAction();}
+    else openWorkspace(mode);
+  };
+  const chatView=(pane:'files'|'threads')=>{
+    openWorkspace('chat');setChatPanel({pane});setSidebarOpen(true);
+  };
+  const explore=(section:string)=>{setDiscoverPanel({section});openWorkspace('discover');};
   const actions=[
-    {title:'新建笔记',keywords:'note 笔记',go:()=>newText()},
-    {title:'新建对话',keywords:'chat AI',go:()=>askAbout([])},
-    {title:'打开我的项目',keywords:'项目仓库 projects',go:()=>openWorkspace('projects')},
-    {title:'发现公开项目',keywords:'搜索用户 点星 收藏 discover',go:()=>openWorkspace('discover')},
-    {title:'打开关系图',keywords:'图谱 双向链接 graph',go:graph},
-    {title:'模型与额度',keywords:'连接模型 API models',go:()=>openWorkspace('models')},
-    {title:'Bot / Agent',keywords:'助手 智能体',go:()=>openWorkspace('assets')},
-    {title:'压缩归档',keywords:'archive 上传',go:()=>openWorkspace('archives')},
-    {title:'打开笔记库',keywords:'资料库 knowledge',go:()=>openWorkspace('knowledge')},
-    {title:'查看进度',keywords:'时间线 timeline',go:()=>{setViewMode('timeline');finishSidebarAction()}}
+    {group:'AI 对话',title:'新建对话',keywords:'模型 提问 协作 对比 AI chat',go:()=>askAbout([]),quick:2},
+    {group:'AI 对话',title:'引用文件',keywords:'附件 选择资料 分析',go:()=>chatView('files')},
+    {group:'AI 对话',title:'对话记录',keywords:'会话 历史',go:()=>chatView('threads')},
+    {group:'知识库',title:'新建笔记',keywords:'note 写作',go:()=>newText(),quick:1},
+    {group:'知识库',title:'笔记与文件',keywords:'资料库 文件夹 书柜 分类 标签 上传 收集 剪藏 knowledge',go:()=>openWorkspace('knowledge')},
+    {group:'知识库',title:'关系图',keywords:'图谱 双向链接 反向链接 graph',go:graph},
+    {group:'知识库',title:'压缩归档',keywords:'archive 文件 上传 下载',go:()=>openWorkspace('archives')},
+    {group:'我的项目',title:'项目文件',keywords:'仓库 项目 发布 新建 公开 私有 代码 Skill 上传 projects',go:()=>openWorkspace('projects'),quick:3},
+    {group:'我的项目',title:'Bot / Agent',keywords:'机器人 助手 智能体 引用 配置 导入',go:()=>openWorkspace('assets')},
+    {group:'我的项目',title:'任务进度',keywords:'时间线 时间轴 待办 timeline',go:()=>visit('timeline')},
+    ...discoveryGroups.flatMap(g=>g.items.map(([id,title]:string[])=>({group:'发现',title,keywords:g.label+' 作者 公开 社区 discover',go:()=>explore(id)}))),
+    {group:'设置',title:'模型与额度',keywords:'连接 模型 API 会员 models',go:()=>openWorkspace('models')},
+    {group:'设置',title:'存储与升级',keywords:'空间 容量 付费 30M',go:handleStorageUpgrade}
   ];
   return (
     <div className="ath-app simple-workspace flex h-[100dvh] athelenena-galaxy text-slate-200 overflow-hidden font-sans">
@@ -4477,13 +4492,13 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
       {searchOpen&&<QuickFind notes={notes} folders={folders} notebooks={notebooks} initial={searchKeyword} open={openFile} commands={actions} close={()=>setSearchOpen(false)}/>}
       {syncMessage&&<div role="status" className="ath-file-notice">{syncMessage}</div>}
-      <Sidebar rail={<WorkspaceDrawer compact zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={openWorkspace}/>}
+      <Sidebar rail={<WorkspaceDrawer compact zh={lang.startsWith('zh')} active={destination} onSelect={openWorkspace}/>}
         open={sidebarOpen} mobile={isMobile} toggle={setSidebarOpen} newChat={()=>askAbout([])}
         zh={lang.startsWith('zh')} running={isProcessing||isRecordingMemoProcessing||formulaConverting}>
           <div className="flex-1 overflow-y-auto px-3 py-3 custom-scrollbar ath-sidebar-scroll">
-            <WorkspaceDrawer zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={mode=>openWorkspace(mode)}/>
+            <WorkspaceDrawer zh={lang.startsWith('zh')} active={destination} onSelect={mode=>openWorkspace(mode)}/>
             <div ref={setContextPanel} className="simple-context"/>
-            {inLibrary&&<SlidingDrawer title="My Desktop" storeKey="ath-creative-tools" kind="desktop" defaultOpen={false} zh={lang.startsWith('zh')}>
+            {inLibrary&&<SlidingDrawer title={lang.startsWith('zh')?'创作工具':'Writing tools'} storeKey="ath-creative-tools" kind="desktop" defaultOpen={false} zh={lang.startsWith('zh')}>
           <div className="ath-drawer-nav">
             <button
               onClick={() => {
@@ -4519,8 +4534,6 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               <PenTool size={16} />
               <span >{t.handwriting}</span>
             </button>
-            <button onClick={() => { setViewMode('timeline'); if(window.innerWidth < 768) setSidebarOpen(false); }} className="ath-drawer-item" data-active={viewMode === 'timeline'}><Calendar size={16} /><span >{t.timeline}</span></button>
-            <button type="button" className="ath-drawer-item" data-active={viewMode==='graph'} onClick={()=>{setViewMode('graph');if(window.innerWidth<768)setSidebarOpen(false);}}><Share2 size={16}/><span>{t.graph}</span></button>
           </div>
             </SlidingDrawer>}
               {viewMode==='notes'&&<div className="ath-desktop-tree">
@@ -4593,7 +4606,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
       <main data-chat={chatActive} className="ath-main flex-1 flex flex-col overflow-hidden relative w-full">
         <header className="ath-topbar no-print h-14 border-b border-slate-900 flex items-center justify-between px-4 md:px-6 bg-slate-950/90 backdrop-blur-xl z-[45]">
           {isMobile&&<button aria-label="展开侧栏" className="ath-open-panel" aria-expanded={sidebarOpen} onClick={()=>setSidebarOpen(true)}><Menu size={20}/></button>}
-          <div className="flex-1 min-w-0 ath-breadcrumb"><span>{chatActive&&threadName?threadName:viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===aiWorkspaceModule)?.label||t.aiWorkspace):viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
+          <div className="flex-1 min-w-0 ath-breadcrumb"><span>{chatActive&&threadName?threadName:viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===aiWorkspaceModule)?.label||t.aiWorkspace):viewMode==='timeline'?(lang.startsWith('zh')?'我的项目':'My projects'):viewMode==='graph'?(lang.startsWith('zh')?'知识库':'Knowledge'):(activeNote?.title||t.notes)}</span></div>
 
           <div className="flex items-center gap-2 pl-2 flex-shrink-0 bg-slate-950 shadow-[-10px_0_20px_#020617]">
             {(viewMode==='notes'||viewMode==='timeline')&&<button className="chat-shortcut" type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{
@@ -4604,6 +4617,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               }else if(viewMode==='timeline'&&tasks.length)askAbout(tasks.map(t=>'task:'+t.id));
               else openWorkspace('chat');
             }}>{lang.startsWith('zh')?'问 AI':'Ask AI'}</button>}
+            <button className="simple-jump category-jump" title="功能导航" aria-label="功能导航" onClick={()=>openFind('>')}><LayoutGrid size={16}/><span>{lang.startsWith('zh')?'功能导航':'Features'}</span></button>
             <button className="simple-jump" title="快速查找 (Ctrl / ⌘ + K)" aria-label="快速查找" onClick={()=>openFind()}><Search size={15}/><span>{lang.startsWith('zh')?'快速查找':'Quick find'}</span><kbd>{/Mac|iPhone/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button>
             {/* Language Switcher */}
             <div className="relative">
@@ -4624,8 +4638,9 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
           </div>
         </header>
 
+        <WorkspaceTabs zh={lang.startsWith('zh')} active={destination} onSelect={visit}/>
         <div className="flex-1 overflow-hidden p-2 md:p-6 relative">
-          <WorkspaceChat key={ownerId} active={chatActive} shelf={chatShelf} onTitle={setThreadName} onReturn={finishSidebarAction} request={chatRequest} live={liveModels} notes={notes} tasks={tasks}
+          <WorkspaceChat panel={chatPanel} key={ownerId} active={chatActive} shelf={chatShelf} onTitle={setThreadName} onReturn={finishSidebarAction} request={chatRequest} live={liveModels} notes={notes} tasks={tasks}
             folders={folders} notebooks={notebooks} current={activeNoteId} onModels={()=>openWorkspace('models')}
             onCapture={storeCapture} onOpenNote={openFile} onOpenAsset={openAsset}/>
           {viewMode === 'notes' && activeNote ? (
@@ -4954,7 +4969,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             </Suspense>
           ) : viewMode === 'settings' ? (
               <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500" role="status">{lang.startsWith('zh')?'加载中…':'Loading…'}</div>}>
-                {aiWorkspaceModule==='chat'?null:(aiWorkspaceModule==='projects'||aiWorkspaceModule==='discover')?<ProjectBrowser explore={aiWorkspaceModule==='discover'} dock={dock} onBrowse={other=>openWorkspace(other?'discover':'projects')} key={workspaceLinkRevision} notes={notes} folders={folders} notebooks={notebooks} onCreate={createRepo} onImport={importProject} onAdd={storeCapture} onAsk={askAbout} onOpen={openFile} onAsset={openAsset} onFolder={createKnowledgeCategory}/>:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault dock={dock} newText={newText} graph={graph} key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={openFile} onCapture={storeCapture} onAsk={askAbout} />}
+                {aiWorkspaceModule==='chat'?null:(aiWorkspaceModule==='projects'||aiWorkspaceModule==='discover')?<ProjectBrowser panel={discoverPanel} onPanelUsed={()=>setDiscoverPanel(null)} explore={aiWorkspaceModule==='discover'} dock={dock} onBrowse={other=>openWorkspace(other?'discover':'projects')} key={workspaceLinkRevision} notes={notes} folders={folders} notebooks={notebooks} onCreate={createRepo} onImport={importProject} onAdd={storeCapture} onAsk={askAbout} onOpen={openFile} onAsset={openAsset} onFolder={createKnowledgeCategory}/>:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault dock={dock} newText={newText} graph={graph} key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={openFile} onCapture={storeCapture} onAsk={askAbout} />}
               </Suspense>
           ) : <div className="h-full flex items-center justify-center text-slate-800"><Book size={120} className="opacity-10 animate-pulse" /></div>}
         </div>

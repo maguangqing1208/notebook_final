@@ -1,3 +1,4 @@
+import {discoveryGroups} from '../services/switcher.mjs';
 import {createPortal} from 'react-dom';
 import {Compass,RefreshCw,FolderGit2} from 'lucide-react';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
@@ -13,7 +14,7 @@ import {readLocalImport} from '../services/localImport';
 import {resources} from '../services/dialogResources';
 import './ProjectBrowser.css';
 
-type Props={explore:boolean;dock:HTMLElement|null;onBrowse:(other:boolean)=>void;notes:Note[];folders:Folder[];notebooks:Notebook[];onCreate:(book:string,name:string)=>string;
+type Props={panel?:{section:string}|null;onPanelUsed:()=>void;explore:boolean;dock:HTMLElement|null;onBrowse:(other:boolean)=>void;notes:Note[];folders:Folder[];notebooks:Notebook[];onCreate:(book:string,name:string)=>string;
  onImport:(batch:{id:string;notes:Note[];folders:Folder[]},commit:boolean)=>void;
  onFolder:(book:string,parent:string|null,name:string)=>string|null;onAsk:(ids:string[])=>void;onOpen:(id:string)=>void;onAsset:(id:string)=>void;
  onAdd:(x:{title:string;body:string;folderId:string;source_url:string})=>string|false};
@@ -105,7 +106,7 @@ export default function ProjectBrowser(p:Props){
   }
   for(const a of archives){
    const folder=a.folder_id||'',parts=pathFor(folder);if(!parts)continue;
-   list.push({id:'archive:'+a.id,folder,path:[...parts,a.filename].join('/'),kind:'归档',metadata:true,text:'压缩归档 · '+a.original_bytes+' 字节。可在个人知识库还原或加入对话。'});
+   list.push({id:'archive:'+a.id,folder,path:[...parts,a.filename].join('/'),kind:'归档',metadata:true,text:'压缩归档 · '+a.original_bytes+' 字节。可在知识库还原或加入对话。'});
   }
   return list;
  },[notes,folders,notebooks,root,assets,archives]);
@@ -122,8 +123,8 @@ export default function ProjectBrowser(p:Props){
  const create=()=>{
   setError('');
   if(!name.trim()||/[\\/\x00-\x1f]/.test(name)||['.','..'].includes(name.trim())){setError('请填写有效名称。');return;}
-  if(modal==='新建仓库'||modal==='新建文件夹'){
-   const id=modal==='新建仓库'?p.onCreate(book,name):p.onFolder(root.notebookId,dir,name);
+  if(modal==='新建项目'||modal==='新建文件夹'){
+   const id=modal==='新建项目'?p.onCreate(book,name):p.onFolder(root.notebookId,dir,name);
    if(!id){setError('请检查同名目录或剩余空间。');return;}goto(id);
   }else{
    if(!body.trim()||body.length>180000){setError('请输入不超过 18 万字符的文本。');return;}
@@ -149,7 +150,7 @@ export default function ProjectBrowser(p:Props){
   let n=base,i=2;while(taken.has(n.toLowerCase()))n=base+' ('+(i++)+')';return n;
  };
  const startCopy=(r:Target)=>{
-  setError('');setTarget(r);setName(suggestName(r.name,book));setModal(r.restore?'从账户副本恢复':'复制到我的仓库');
+  setError('');setTarget(r);setName(suggestName(r.name,book));setModal(r.restore?'从账户副本恢复':'复制到我的项目');
  };
  const fork=()=>void run(async()=>{
   const r=targetRepo!;
@@ -160,32 +161,43 @@ export default function ProjectBrowser(p:Props){
   latestImport.current(batch,false);
   if(demo()&&!r.restore)await request({action:'fork',id:r.id,updated:r.updated,name:name.trim(),receipt:batch.id});
   latestImport.current(batch,true);setModal('');setOpened(null);setPublicView(false);goto(batch.id);
-  setMessage('已保存为私有仓库 · '+batch.notes.length+' 份文件。原项目更新或撤回不影响此副本。');
+  setMessage('已保存为私有项目 · '+batch.notes.length+' 份文件。原项目更新或撤回不影响此副本。');
   await refresh();
  });
  const actions=(r:Summary)=><div className="community-actions">
   <button disabled={busy} className="star" aria-pressed={!!r.starred} aria-label={(r.starred?'取消点星 ':'点星 ')+r.name} title={r.starred?'取消点星':'点星'} onClick={()=>mark(r,'star')}><Star size={15} fill={r.starred?'currentColor':'none'}/>{r.stars}</button>
   <button disabled={busy} className="bookmark" aria-pressed={!!r.bookmarked} aria-label={(r.bookmarked?'取消收藏 ':'收藏 ')+r.name} title={r.bookmarked?'取消收藏':'收藏'} onClick={()=>mark(r,'bookmark')}><Bookmark size={15} fill={r.bookmarked?'currentColor':'none'}/>{r.bookmarks}</button>
-  <button disabled={busy} aria-label={'复制到我的仓库 '+r.name} onClick={()=>startCopy(r)}><GitFork size={15}/>复制项目</button>
+  <button disabled={busy} aria-label={'复制到我的项目 '+r.name} onClick={()=>startCopy(r)}><GitFork size={15}/>复制项目</button>
  </div>;
  const ranking=section==='starTop'||section==='saveTop';
  const rows:Summary[]=searchDirectory(repoList,query,section,section==='starTop'?'stars':section==='saveTop'?'bookmarks':'recent',type);
  const creators:Creator[]=section==='users'?groupCreators(repoList,query,type):[];
  const currentPublic=opened&&repoList.find(r=>r.id===opened.id);
- const filters=[['all','项目'],['users','用户'],['starTop','点星榜'],['saveTop','收藏榜'],['stars','我的点星'],['saved','我的收藏']];
+ const filters=discoveryGroups.flatMap(group=>group.items);
+ const chooseSection=(key:string)=>{
+   setOpened(null);setShow(null);setSection(key);setFilter('');setError('');setMessage('');
+ };
+ useEffect(()=>{
+  if(!publicView||!p.panel)return;
+  chooseSection(p.panel.section);setQuery('');setType('');p.onPanelUsed();
+ },[publicView,p.panel]);
  const categoryList=projectKinds.filter(x=>repoList.some(r=>r.entries.some(e=>e.kind===x))||['Agent','Bot','Skill','代码','文档'].includes(x));
  const sections=<nav className="simple-explore ath-drawer-nav" aria-label="发现公开项目">
-  {filters.map(([key,label],i)=>{
-    const Icon=[Compass,Users,Trophy,Trophy,Star,Bookmark][i];
-    return <button className="ath-drawer-item" key={key} aria-pressed={key===section} data-active={key===section} onClick={()=>{setOpened(null);setShow(null);setSection(key);setFilter('');setError('');setMessage('')}}><Icon size={16}/>{label}</button>
-  })}
+  {discoveryGroups.map((group,groupIndex)=><div role="group" aria-label={group.label} key={group.label}>
+   {p.dock&&<h3>{group.label}</h3>}
+   {group.items.map(([key,label]:string[],index:number)=>{
+    const Icon=[Compass,Users,Trophy,Trophy,Star,Bookmark][groupIndex*2+index];
+    return <button className="ath-drawer-item" key={key} aria-pressed={key===section} data-active={key===section} onClick={()=>chooseSection(key)}><Icon size={16}/>{label}</button>
+   })}
+  </div>)}
  </nav>;
  return <section className="ath-repos" aria-label={mine?'我的项目':'发现公开项目'}>
   {!mine&&(p.dock?createPortal(sections,p.dock):sections)}
-  <header className="repo-head"><h1>{mine?<><FolderGit2 size={20}/>我的项目</>:opened?'项目详情':section==='all'?'公开项目':section==='users'?'公开作者':filters.find(x=>x[0]===section)?.[1]}</h1>
+  <header className="repo-head"><h1>{mine?<><FolderGit2 size={20}/>项目文件</>:opened?'项目详情':section==='all'?'公开项目':section==='users'?'公开作者':filters.find(x=>x[0]===section)?.[1]}</h1>
    <button title="刷新" aria-label="刷新" onClick={()=>void run(refresh)} disabled={busy}><RefreshCw size={15}/></button>
-   {mine&&<button className="primary" onClick={()=>add('新建仓库')}><Plus size={16}/>新建仓库</button>}
+   {mine&&<button className="primary" onClick={()=>add('新建项目')}><Plus size={16}/>新建项目</button>}
   </header>
+  {mine&&<p className="shared-folder-note">项目与知识库共用文件夹。发布时，只分享你勾选的文件。</p>}
   {message&&<p role="status">{message}</p>}{error&&!modal&&<p role="alert">{error}</p>}
   {mine&&copies.length>0&&<details className="repo-copies"><summary>账户副本 · {copies.length}</summary>
    <p>复制时的初始版本，可在此账户的其他浏览器恢复。之后的本地编辑仅保存在当前浏览器。</p>
@@ -218,7 +230,7 @@ export default function ProjectBrowser(p:Props){
    <p>{demo()?'私有演示 · ':''}星数和收藏总数公开，个人清单仅自己可见。</p>
   </div>:<>
   <div className="repo-tools">
-   {mine?<select aria-label="切换仓库" value={root?.id||''} onChange={e=>goto(e.target.value)}>{roots.map(f=><option key={f.id} value={f.id}>{folderLabel(folders,notebooks,f.id)}</option>)}</select>:
+   {mine?<select aria-label="切换项目" value={root?.id||''} onChange={e=>goto(e.target.value)}>{roots.map(f=><option key={f.id} value={f.id}>{folderLabel(folders,notebooks,f.id)}</option>)}</select>:
     <button onClick={()=>{setOpened(null);setShow(null);setFilter('')}}>返回列表</button>}
    {(!mine||live)?<span className="repo-state"><Globe size={13}/>已发布快照</span>:<span className="repo-state"><Lock size={13}/>{known?'私有':'未确认状态'}</span>}
    {(opened||live)&&<button onClick={()=>copy((opened||live)!.id)}><Copy size={14}/>复制链接</button>}
@@ -240,7 +252,7 @@ export default function ProjectBrowser(p:Props){
   </div>}
   {opened&&<div className="community-card"><h2>{opened.name}</h2>{currentPublic&&actions(currentPublic)}</div>}
   <div className="repo-box">
-   <div className="repo-tools"><input type="search" placeholder="在此仓库搜索文件" aria-label="在此仓库搜索文件" value={filter} onChange={e=>setFilter(e.target.value)}/><small>{visible.length} 份文件</small></div>
+   <div className="repo-tools"><input type="search" placeholder="搜索当前项目中的文件" aria-label="搜索当前项目中的文件" value={filter} onChange={e=>setFilter(e.target.value)}/><small>{visible.length} 份文件</small></div>
    {subdirs.map(f=><div className="repo-entry" key={f.id}>
     <button onClick={()=>goto(f.id)}><FolderIcon size={17}/>{f.name}</button>
     {projectFolders.includes(f.name)&&<FileKind path={f.name+'/item'} label/>}
@@ -253,17 +265,17 @@ export default function ProjectBrowser(p:Props){
   </div>
   {show&&<article ref={preview} className="repo-box"><div className="repo-tools"><FileKind label path={show.path} kind={show.kind}/><strong>{show.path}</strong>
    {mine&&show.id.startsWith('note:')&&<button onClick={()=>p.onOpen(show.id.slice(5))}>打开编辑器</button>}
-   {mine&&show.id.startsWith('asset:')&&<button onClick={()=>p.onAsset(show.id.slice(6))}>打开资产</button>}
+   {mine&&show.id.startsWith('asset:')&&<button onClick={()=>p.onAsset(show.id.slice(6))}>打开 Bot / Agent</button>}
    {!show.metadata&&<button onClick={()=>download(show)}><Download size={14}/>下载</button>}
    <button aria-label="关闭文件预览" onClick={()=>setShow(null)}><X size={15}/></button>
   </div><pre>{show.text}</pre></article>}
   </>}
   {modal&&<Pop title={modal} close={()=>{setModal('');setError('')}}>
-   {(modal==='复制到我的仓库'||modal==='从账户副本恢复')&&targetRepo?<>
-    <p>将「{targetRepo.name}」的文件和目录复制到自己的私有仓库。不会执行代码，也不会自动同步原项目的后续更新。</p>
+   {(modal==='复制到我的项目'||modal==='从账户副本恢复')&&targetRepo?<>
+    <p>将「{targetRepo.name}」的文件和目录复制到自己的私有项目。不会执行代码，也不会自动同步原项目的后续更新。</p>
     {demo()&&!targetRepo.restore&&<p>初始副本保存在当前测试账户，可跨浏览器恢复。之后的编辑只保存在本浏览器。</p>}
     <label>目标书柜</label><select aria-label="目标书柜" disabled={busy} value={book} onChange={e=>{setBook(e.target.value);setName(suggestName(targetRepo.name,e.target.value))}}>{notebooks.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
-    <label>仓库名称</label><input aria-label="副本名称" maxLength={120} value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
+    <label>项目名称</label><input aria-label="副本名称" maxLength={120} value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
     <button className="primary" disabled={busy||!name.trim()||!book} onClick={fork}><Lock size={14}/>{busy?'正在复制…':'确认保存私有副本'}</button>
    </>:modal==='选择公开文件'?<>
     <p>仅发布本次勾选的文本快照，登录平台且有访问权限的成员可查看和下载。请先展开检查内容。更新会替换先前公开的版本。</p>
@@ -279,11 +291,11 @@ export default function ProjectBrowser(p:Props){
     <p>将撤回平台上的公开版本，旧链接失效。原文件保留，其他成员已下载的副本无法收回。</p>
     <button disabled={busy} className="primary" onClick={()=>live&&void run(async()=>{await request({action:'private',id:live.id});setModal('');await refresh();setMessage('已转为私有。')})}>确认转为私有</button>
    </>:<>
-    {modal==='新建仓库'&&<><p>在现有书柜中创建私有文件夹，包含 agents、bots、skills、src 和 docs。</p>
+    {modal==='新建项目'&&<><p>在知识库中创建一个私有项目文件夹，包含 agents、bots、skills、src 和 docs。</p>
      <select aria-label="选择书柜" value={book} onChange={e=>setBook(e.target.value)}>{notebooks.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></>}
-    <input aria-label="名称" placeholder={modal==='新建仓库'?'项目名称':'名称'} value={name} maxLength={100} onChange={e=>setName(e.target.value)}/>
+    <input aria-label="名称" placeholder={modal==='新建项目'?'项目名称':'名称'} value={name} maxLength={100} onChange={e=>setName(e.target.value)}/>
     {['上传文件','新建文件'].includes(modal)&&<><FileKind path={trail.map(f=>f.name).join('/')+'/'+name} label/><textarea aria-label="文件正文" rows={10} value={body} placeholder="文件正文" onChange={e=>setBody(e.target.value)}/></>}
-    <button className="primary" disabled={busy||!name.trim()} onClick={()=>{if(modal==='新建仓库')setPublicView(false);setOpened(null);create()}}>保存</button>
+    <button className="primary" disabled={busy||!name.trim()} onClick={()=>{if(modal==='新建项目')setPublicView(false);setOpened(null);create()}}>保存</button>
    </>}
    {error&&<p role="alert">{error}</p>}
   </Pop>}

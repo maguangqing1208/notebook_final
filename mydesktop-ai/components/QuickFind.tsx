@@ -1,10 +1,10 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Search,CornerDownLeft,ArrowRight,Link2,X,Network,Tag} from 'lucide-react';
+import {Search,CornerDownLeft,LayoutGrid,Link2,X,Network,Tag} from 'lucide-react';
 import {quickSearch,quickCommands} from '../services/switcher.mjs';
 import {folderLabel,linkedIds} from './KnowledgeLibrary';
 import type {Note,Folder,Notebook} from '../types';
 import FileKind from './FileKind';
-type Command={title:string;keywords:string;go:()=>void};
+type Command={group:string;quick?:number;title:string;keywords:string;go:()=>void};
 type Props={notes:Note[];folders:Folder[];notebooks:Notebook[];close:()=>void;open:(id:string)=>void;commands:Command[];initial?:string};
 function searchable(n:Note){
  const t=document.createElement('template');t.innerHTML=n.content||'';
@@ -14,24 +14,35 @@ function searchable(n:Note){
 }
 export function QuickFind(p:Props){
  const [q,setQ]=useState(p.initial||''),[cursor,setCursor]=useState(0),ref=useRef<HTMLDialogElement>(null);
- const items=useMemo(()=>p.notes.slice().sort((a,b)=>b.updatedAt-a.updatedAt).map(n=>({id:n.id,title:n.title||'未命名',path:folderLabel(p.folders,p.notebooks,n.parentId),tags:n.tags||[],text:searchable(n),kind:n.type==='mindmap'?'导图':n.type==='handwriting'?'手写':''})),[p.notes,p.folders,p.notebooks]);
+ const byFunction=q.startsWith('>');
+ const items=useMemo(()=>byFunction?[]:p.notes.slice().sort((a,b)=>b.updatedAt-a.updatedAt).map(n=>({id:n.id,title:n.title||'未命名',path:folderLabel(p.folders,p.notebooks,n.parentId),tags:n.tags||[],text:searchable(n),kind:n.type==='mindmap'?'导图':n.type==='handwriting'?'手写':''})),[p.notes,p.folders,p.notebooks,byFunction]);
  const results=useMemo(()=>quickSearch(items,q.startsWith('>')?'':q),[items,q]);
- const commands=quickCommands(p.commands,q);
+ const commands:Command[]=quickCommands(p.commands,q);
+ const groups=Array.from(new Set(commands.map(c=>c.group)));
+ const switchSearch=(val:string)=>{setQ(val);setCursor(0);ref.current?.querySelector('input')?.focus()};
  const matches=q.startsWith('>')?[]:q.trim()?results:results.slice(0,5);
  const list=[...commands.map(c=>({title:c.title,go:c.go})),...matches.map((n:any)=>({title:n.title,go:()=>p.open(n.id)}))];
  const run=(i:number)=>{if(list[i]){p.close();list[i].go();}};
  useEffect(()=>{const el=ref.current!;el.showModal();el.querySelector('input')?.focus();return()=>el.close()},[]);
  useEffect(()=>{ref.current?.querySelector('[data-focus=true]')?.scrollIntoView({block:'nearest'})},[cursor,q]);
- return <dialog className="simple-dialog" ref={ref} aria-label="快速查找" onCancel={p.close}
+ return <dialog className="simple-dialog" ref={ref} aria-label={byFunction?'功能导航':'快速查找'} data-menu={byFunction} onCancel={p.close}
   onClick={e=>{if(e.target===ref.current)p.close()}}><div className="quick-inner">
-  <label><Search size={18}/><input value={q} aria-label="查找文件或操作" placeholder="搜索笔记、路径、#标签，或输入 > 查找操作" onChange={e=>{setQ(e.target.value);setCursor(0)}}
+  <label><Search size={18}/><input value={byFunction?q.slice(1):q} aria-label="查找文件或操作" placeholder={byFunction?'搜索功能，如收藏、智能体、上传…':'搜索笔记、路径、#标签或功能…'} onChange={e=>{setQ((byFunction?'>':'')+e.target.value);setCursor(0)}}
    onKeyDown={e=>{if(e.nativeEvent.isComposing)return;
+    if(e.key==='Backspace'&&q==='>'){e.preventDefault();switchSearch('');return;}
     if(e.key==='Enter'){e.preventDefault();run(cursor)}
     if(list.length&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();setCursor(i=>(i+(e.key==='ArrowDown'?1:-1)+list.length)%list.length)}
-   }}/><button aria-label="关闭快速查找" onClick={p.close}><X size={17}/></button></label>
+   }}/><button type="button" className="find-switch" onClick={()=>switchSearch(byFunction?'':'>')}><LayoutGrid size={15}/>{byFunction?'找资料':'功能导航'}</button><button aria-label="关闭快速查找" onClick={p.close}><X size={17}/></button></label>
   <div className="quick-results">
-   {!!commands.length&&<h4>快捷操作</h4>}
-   {commands.map((c,i)=><button key={c.title} onPointerMove={()=>setCursor(i)} data-focus={i===cursor} onClick={()=>run(i)}><ArrowRight size={15}/>{c.title}</button>)}
+   {byFunction?groups.map(group=><section key={group} className="feature-group">
+     <h4>{group}</h4><div>{commands.filter(c=>c.group===group).map(c=>{
+      const i=commands.indexOf(c);
+      return <button key={c.title} type="button" data-focus={i===cursor} onPointerMove={()=>setCursor(i)} onClick={()=>run(i)}>{c.title}</button>
+     })}</div>
+    </section>):<>
+     {!!commands.length&&<h4>快捷操作</h4>}
+     {commands.map((c,i)=><button key={c.title} onPointerMove={()=>setCursor(i)} data-focus={i===cursor} onClick={()=>run(i)}><LayoutGrid size={15}/>{c.title}<small className="quick-category">{c.group}</small></button>)}
+    </>}
    {!!matches.length&&<h4>{q.trim()?'笔记和文件':'最近更新'}</h4>}
    {matches.map((n:any,i:number)=>{
     const pos=n.text.toLowerCase().indexOf(q.trim().toLowerCase());
