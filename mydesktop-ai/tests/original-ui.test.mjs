@@ -8,8 +8,10 @@ test('original AI Workspace contains V2 modules without a separate vault or reco
  assert.match(app,/viewMode === 'settings'/);
  const drawer=load('components/WorkspaceDrawer.tsx');
  for(const mode of ['knowledge','assets','models'])assert.ok(drawer.includes("mode:'"+mode+"'"));
- assert.ok(!drawer.includes("mode:'summary'")&&!drawer.includes("mode:'archives'"));
- assert.match(vault,/knowledge-tabs/);
+ assert.ok(!drawer.includes("mode:'summary'"));
+ assert.match(drawer,/all.slice\(0,3\)/);
+ assert.match(drawer,/aria-label=\{zh\?'资料库视图'/);
+ assert.doesNotMatch(vault,/knowledge-tabs/);
  assert.match(app,/viewMode==='notes'&&<div className="ath-desktop-tree"/);
  assert.match(app,/ModelQuotaStrip/);
  assert.match(vault,/onOpenAsset/);

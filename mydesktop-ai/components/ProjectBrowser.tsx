@@ -1,3 +1,5 @@
+import {createPortal} from 'react-dom';
+import {Compass,RefreshCw,FolderGit2} from 'lucide-react';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Star,Bookmark,Search,Users,GitFork,Trophy,ChevronRight,Copy,Download,Eye,Folder as FolderIcon,FolderPlus,GitBranch,Globe,Lock,Plus,Upload,X} from 'lucide-react';
 import type {Folder,Notebook,Note} from '../types';
@@ -11,7 +13,7 @@ import {readLocalImport} from '../services/localImport';
 import {resources} from '../services/dialogResources';
 import './ProjectBrowser.css';
 
-type Props={notes:Note[];folders:Folder[];notebooks:Notebook[];onCreate:(book:string,name:string)=>string;
+type Props={explore:boolean;dock:HTMLElement|null;onBrowse:(other:boolean)=>void;notes:Note[];folders:Folder[];notebooks:Notebook[];onCreate:(book:string,name:string)=>string;
  onImport:(batch:{id:string;notes:Note[];folders:Folder[]},commit:boolean)=>void;
  onFolder:(book:string,parent:string|null,name:string)=>string|null;onAsk:(ids:string[])=>void;onOpen:(id:string)=>void;onAsset:(id:string)=>void;
  onAdd:(x:{title:string;body:string;folderId:string;source_url:string})=>string|false};
@@ -43,7 +45,8 @@ export default function ProjectBrowser(p:Props){
  const roots=folders.filter(f=>!f.parentId);
  const [dir,setDir]=useState(roots[0]?.id||''),trail=folderTrail(folders,dir),root=trail[0],current=trail[trail.length-1];
  const [modal,setModal]=useState(''),[name,setName]=useState(''),[body,setBody]=useState(''),[book,setBook]=useState(notebooks[0]?.id||'');
- const [repoList,setRepoList]=useState<Summary[]>([]),[publicView,setPublicView]=useState(location.hash.startsWith('#project='));
+ const [repoList,setRepoList]=useState<Summary[]>([]);
+ const publicView=p.explore,setPublicView=p.onBrowse;
  const [copies,setCopies]=useState<Backup[]>([]),[targetRepo,setTarget]=useState<Target|null>(null);
  const [query,setQuery]=useState(''),[section,setSection]=useState('all'),[type,setType]=useState(''),[alias,setAlias]=useState('');
  const latestImport=useRef(p.onImport);latestImport.current=p.onImport;
@@ -108,7 +111,7 @@ export default function ProjectBrowser(p:Props){
  },[notes,folders,notebooks,root,assets,archives]);
  const live=root&&repoList.find(r=>r.folder===root.id);
  const goto=(id:string)=>{setDir(id);setShow(null);setFilter('');setMessage('');setError('');};
- const tab=(other:boolean)=>{setSection('all');setQuery('');setType('');setPublicView(other);setOpened(null);setShow(null);setFilter('');void run(refresh);};
+ useEffect(()=>{setShow(null);setOpened(null);setFilter('');if(!publicView){setSection('all');setQuery('');setType('');}},[publicView]);
  const add=(type:string)=>{setError('');setName('');setBody('');setModal(type);};
  const mine=!publicView;
  const listing=mine?items:opened?.files||[];
@@ -163,18 +166,26 @@ export default function ProjectBrowser(p:Props){
  const actions=(r:Summary)=><div className="community-actions">
   <button disabled={busy} className="star" aria-pressed={!!r.starred} aria-label={(r.starred?'取消点星 ':'点星 ')+r.name} title={r.starred?'取消点星':'点星'} onClick={()=>mark(r,'star')}><Star size={15} fill={r.starred?'currentColor':'none'}/>{r.stars}</button>
   <button disabled={busy} className="bookmark" aria-pressed={!!r.bookmarked} aria-label={(r.bookmarked?'取消收藏 ':'收藏 ')+r.name} title={r.bookmarked?'取消收藏':'收藏'} onClick={()=>mark(r,'bookmark')}><Bookmark size={15} fill={r.bookmarked?'currentColor':'none'}/>{r.bookmarks}</button>
-  <button disabled={busy} aria-label={'复制到我的仓库 '+r.name} onClick={()=>startCopy(r)}><GitFork size={15}/>复制到我的仓库</button>
+  <button disabled={busy} aria-label={'复制到我的仓库 '+r.name} onClick={()=>startCopy(r)}><GitFork size={15}/>复制项目</button>
  </div>;
  const ranking=section==='starTop'||section==='saveTop';
  const rows:Summary[]=searchDirectory(repoList,query,section,section==='starTop'?'stars':section==='saveTop'?'bookmarks':'recent',type);
  const creators:Creator[]=section==='users'?groupCreators(repoList,query,type):[];
  const currentPublic=opened&&repoList.find(r=>r.id===opened.id);
- const filters=[['all','项目'],['users','用户'],['starTop','点星榜'],['saveTop','收藏榜'],['stars','我点过星的'],['saved','我的收藏']];
+ const filters=[['all','项目'],['users','用户'],['starTop','点星榜'],['saveTop','收藏榜'],['stars','我的点星'],['saved','我的收藏']];
  const categoryList=projectKinds.filter(x=>repoList.some(r=>r.entries.some(e=>e.kind===x))||['Agent','Bot','Skill','代码','文档'].includes(x));
- return <section className="ath-repos" aria-label="项目仓库">
-  <header className="repo-head"><h1><GitBranch size={22}/>项目仓库</h1><button className="primary" onClick={()=>add('新建仓库')}><Plus size={16}/>新建仓库</button></header>
-  <div className="repo-tabs"><button aria-pressed={mine} onClick={()=>tab(false)}>我的文件</button><button aria-pressed={publicView} onClick={()=>tab(true)}>平台公开</button>
-   <button onClick={()=>void run(refresh)} disabled={busy}>刷新</button></div>
+ const sections=<nav className="simple-explore ath-drawer-nav" aria-label="发现公开项目">
+  {filters.map(([key,label],i)=>{
+    const Icon=[Compass,Users,Trophy,Trophy,Star,Bookmark][i];
+    return <button className="ath-drawer-item" key={key} aria-pressed={key===section} data-active={key===section} onClick={()=>{setOpened(null);setShow(null);setSection(key);setFilter('');setError('');setMessage('')}}><Icon size={16}/>{label}</button>
+  })}
+ </nav>;
+ return <section className="ath-repos" aria-label={mine?'我的项目':'发现公开项目'}>
+  {!mine&&(p.dock?createPortal(sections,p.dock):sections)}
+  <header className="repo-head"><h1>{mine?<><FolderGit2 size={20}/>我的项目</>:opened?'项目详情':section==='all'?'公开项目':section==='users'?'公开作者':filters.find(x=>x[0]===section)?.[1]}</h1>
+   <button title="刷新" aria-label="刷新" onClick={()=>void run(refresh)} disabled={busy}><RefreshCw size={15}/></button>
+   {mine&&<button className="primary" onClick={()=>add('新建仓库')}><Plus size={16}/>新建仓库</button>}
+  </header>
   {message&&<p role="status">{message}</p>}{error&&!modal&&<p role="alert">{error}</p>}
   {mine&&copies.length>0&&<details className="repo-copies"><summary>账户副本 · {copies.length}</summary>
    <p>复制时的初始版本，可在此账户的其他浏览器恢复。之后的本地编辑仅保存在当前浏览器。</p>
@@ -187,7 +198,6 @@ export default function ProjectBrowser(p:Props){
    <div className="community-search"><label><Search size={17}/><input type="search" aria-label="搜索项目或用户" placeholder={section==='users'?'搜索公开昵称或作者编号':'搜索项目、作者、文件名或类型'} value={query} onChange={e=>setQuery(e.target.value)}/></label>
     <select aria-label="文件类型" value={type} onChange={e=>setType(e.target.value)}><option value="">全部文件类型</option>{categoryList.map(k=><option key={k}>{k}</option>)}</select>
    </div>
-   <nav aria-label="发现公开项目">{filters.map(([key,label])=><button key={key} aria-pressed={section===key} onClick={()=>setSection(key)}>{key==='users'?<Users size={14}/>:key.endsWith('Top')?<Trophy size={14}/>:null}{label}</button>)}</nav>
    <div className="community-count"><span>{section==='users'?creators.length+' 位公开作者':rows.length+' 个项目'} · {section==='users'?'仅展示公开昵称':ranking?(section==='starTop'?'按点星总数':'按收藏总数')+'排序，同数按更新时间排序':'最近更新'}</span>
     {(type||query)&&<button onClick={()=>{setType('');setQuery('')}}>清除筛选</button>}</div>
    {section==='users'?creators.map(c=><div className="community-card" key={c.handle}>
@@ -205,11 +215,11 @@ export default function ProjectBrowser(p:Props){
     </div>
    </article>)}
    {known&&!(section==='users'?creators.length:rows.length)&&<p className="empty">{query||type?'没有匹配结果，请调整搜索词或文件类型。':section==='saved'?'点击书签图标，将项目加入我的收藏。':section==='stars'?'点击星形图标，为喜欢的项目点星。':'暂时没有公开项目。'}</p>}
-   <p>{demo()?'当前测试站仅你可访问，示例项目可用于试用。':''}星数和收藏总数公开，个人清单仅自己可见。</p>
+   <p>{demo()?'私有演示 · ':''}星数和收藏总数公开，个人清单仅自己可见。</p>
   </div>:<>
   <div className="repo-tools">
    {mine?<select aria-label="切换仓库" value={root?.id||''} onChange={e=>goto(e.target.value)}>{roots.map(f=><option key={f.id} value={f.id}>{folderLabel(folders,notebooks,f.id)}</option>)}</select>:
-    <button onClick={()=>{setOpened(null);setShow(null);setFilter('')}}>全部公开项目</button>}
+    <button onClick={()=>{setOpened(null);setShow(null);setFilter('')}}>返回列表</button>}
    {(!mine||live)?<span className="repo-state"><Globe size={13}/>已发布快照</span>:<span className="repo-state"><Lock size={13}/>{known?'私有':'未确认状态'}</span>}
    {(opened||live)&&<button onClick={()=>copy((opened||live)!.id)}><Copy size={14}/>复制链接</button>}
    {mine&&root&&<><button disabled={!known||busy||!items.length} onClick={()=>{setReview(items);setPicked([]);setAlias('');add('选择公开文件')}}><Eye size={15}/>{live?'更新公开版本':'发布项目'}</button>

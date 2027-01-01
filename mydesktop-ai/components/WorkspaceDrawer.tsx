@@ -1,13 +1,16 @@
 import React, {useEffect, useId, useRef, useState} from 'react';
-import {FolderGit2,MessageSquare, Activity, BookOpen, Bot, ChevronDown, Sparkles, GripHorizontal, FolderOpen} from 'lucide-react';
+import {navigationArea} from '../services/switcher.mjs';
+import {Compass,Archive,FolderGit2,MessageSquare, Activity, BookOpen, Bot, ChevronDown, Sparkles, GripHorizontal, FolderOpen} from 'lucide-react';
 
-export type WorkspaceModule = 'chat'|'projects'|'knowledge'|'assets'|'archives'|'models';
+export type WorkspaceModule = 'chat'|'discover'|'projects'|'knowledge'|'assets'|'archives'|'models';
 export const workspaceItems = (zh:boolean) => [
- {mode:'chat' as const, label:zh?'AI 对话':'AI Chat', icon:MessageSquare},
- {mode:'projects' as const, label:zh?'项目仓库':'Projects', icon:FolderGit2},
- {mode:'knowledge' as const, label:zh?'个人知识库':'Knowledge base', icon:BookOpen},
- {mode:'assets' as const, label:zh?'Bot / Agent 资产库':'Bot / Agent', icon:Bot},
- {mode:'models' as const, label:zh?'模型与额度':'Models & quotas', icon:Activity},
+ {mode:'chat' as const,label:zh?'AI 对话':'Chat',icon:MessageSquare},
+ {mode:'knowledge' as const,label:zh?'资料库':'Library',icon:BookOpen},
+ {mode:'discover' as const,label:zh?'发现':'Explore',icon:Compass},
+ {mode:'projects' as const,label:zh?'我的项目':'My projects',icon:FolderGit2},
+ {mode:'assets' as const,label:zh?'Bot / Agent':'Bots & agents',icon:Bot},
+ {mode:'archives' as const,label:zh?'压缩归档':'Archives',icon:Archive},
+ {mode:'models' as const,label:zh?'模型与额度':'Models & quotas',icon:Activity},
 ];
 
 export function SlidingDrawer({title,storeKey,zh,kind='ai',defaultOpen=true,children}:{title:string;storeKey:string;zh:boolean;kind?:'ai'|'desktop';defaultOpen?:boolean;children:React.ReactNode}){
@@ -34,9 +37,14 @@ export function SlidingDrawer({title,storeKey,zh,kind='ai',defaultOpen=true,chil
 }
 
 export default function WorkspaceDrawer({zh,active,onSelect}:{zh:boolean;active:WorkspaceModule|null;onSelect:(mode:WorkspaceModule)=>void}) {
- return <SlidingDrawer title={zh?'AI 工作台':'AI Workspace'} storeKey="athelenena-workspace-drawer" zh={zh}>
-  <nav className="ath-drawer-nav" aria-label={zh?'AI 功能':'AI tools'}>
-   {workspaceItems(zh).map(({mode,label,icon:Icon})=><button key={mode} className="ath-drawer-item" aria-current={(active===mode||(mode==='knowledge'&&(active==='archives')))?'page':undefined} data-active={(active===mode||(mode==='knowledge'&&(active==='archives')))} onClick={()=>onSelect(mode)} type="button"><Icon size={16}/><span>{label}</span></button>)}
-  </nav>
- </SlidingDrawer>;
+ const all=workspaceItems(zh),area=navigationArea(active);
+ const menu=(m:typeof all[number],selected:boolean,alias?:string)=><button type="button" key={m.mode} className="ath-drawer-item" aria-current={selected?'page':undefined} data-active={selected} onClick={()=>onSelect(m.mode)}>
+  <m.icon size={17}/><span>{alias||m.label}</span></button>;
+ return <>
+  <nav aria-label={zh?'主导航':'Navigation'} className="ath-drawer-nav simple-nav">{all.slice(0,3).map(m=>menu(m,area===m.mode))}</nav>
+  {area==='knowledge'&&<nav aria-label={zh?'资料库视图':'Library views'} className="ath-drawer-nav simple-secondary">
+   {menu(all[1],active==='knowledge'||active===null,zh?'笔记':'Notes')}
+   {all.slice(3,6).map(m=>menu(m,m.mode===active))}
+  </nav>}
+ </>;
 }

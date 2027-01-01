@@ -71,6 +71,8 @@ import FileKind from './components/FileKind';
 import Sidebar from './components/Sidebar';
 import WorkspaceChat, {type ChatRequest} from './components/WorkspaceChat';
 import BrandMark from './components/BrandMark';
+import {QuickFind,NoteLinks} from './components/QuickFind';
+import './components/SimpleLayout.css';
 import WorkspaceDrawer, { SlidingDrawer, workspaceItems, type WorkspaceModule } from './components/WorkspaceDrawer';
 import {useLiveModels} from './components/useLiveModels';
 import ModelHub,{ModelQuotaStrip,loadHub,storeHub,type HubData} from './components/ModelHub';
@@ -767,14 +769,6 @@ interface AppProps {
   onSignOut?: () => void | Promise<void>;
 }
 
-interface SearchResultItem {
-  id: string;
-  noteId: string;
-  noteTitle: string;
-  field: 'title' | 'content';
-  snippet: string;
-}
-
 const DEFAULT_LANG: LangKey = 'zh-CN';
 
 export const createDefaultWorkspace = (lang: LangKey = DEFAULT_LANG): WorkspaceState => {
@@ -1323,7 +1317,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   useEffect(() => {
     const openWorkspaceLink = () => {
       const hash = window.location.hash;
-      if(hash.startsWith('#project=')){openWorkspace('projects');setWorkspaceLinkRevision(n=>n+1);return;}
+      if(hash.startsWith('#project=')){openWorkspace('discover');setWorkspaceLinkRevision(n=>n+1);return;}
       if (!/^#md(clip|agent|import|asset)=/.test(hash)) return;
       setAiWorkspaceModule(hash.startsWith('#mdclip=') ? 'knowledge' : 'assets');
       if(hash.startsWith('#mdasset=')){try{setAssetFocus(decodeURIComponent(hash.slice(9)))}catch{setAssetFocus('')}}else setAssetFocus('');
@@ -1354,7 +1348,18 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const [langOpen, setLangOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
+  const [formatVisible,setFormatVisible]=useState(false);
+  const [contextPanel,setContextPanel]=useState<HTMLDivElement|null>(null);
+  const dock=sidebarOpen&&!isMobile?contextPanel:null;
+  const inLibrary=viewMode!=='settings'||['knowledge','assets','archives','projects'].includes(aiWorkspaceModule);
+  const openFind=(q='')=>{setSearchKeyword(q);setSearchOpen(true);setLangOpen(false)};
+  useEffect(()=>{
+    const key=(e:KeyboardEvent)=>{
+      if(!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='k'||e.altKey||e.isComposing||document.querySelector('dialog[open]'))return;
+      e.preventDefault();openFind();
+    };
+    window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
+  },[]);
   const [mindMapSelectedId, setMindMapSelectedId] = useState<string | null>(null);
   const [mindMapLinkMode, setMindMapLinkMode] = useState(false);
   const [editingMindMapBlockId, setEditingMindMapBlockId] = useState<string | null>(null);
@@ -1420,7 +1425,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const handwritingRef = useRef<HandwritingCanvasRef>(null);
   const mindMapRef = useRef<MindMapCanvasRef>(null);
   const formulaInkRef = useRef<HandwritingCanvasRef>(null);
-  const searchRef = useRef<HTMLDivElement>(null);
+
   const savedSelectionRef = useRef<Range | null>(null);
   const formulaMathfieldRef = useRef<HTMLElement | null>(null);
   const formulaEditingTargetRef = useRef<HTMLElement | null>(null);
@@ -1562,95 +1567,6 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const notebookUsage = formatBytes(totalStorageBytes);
 
   const handleStorageUpgrade = () => {setStorageUpgradeOpen(true);void refreshStorageStatus();};
-
-  const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-  const getPlainTextFromHtml = (html: string) => {
-    const div = document.createElement('div');
-    div.innerHTML = html;
-    return (div.textContent || div.innerText || '').replace(/\s+/g, ' ').trim();
-  };
-
-  const buildSnippet = (source: string, query: string) => {
-    const normalizedSource = source.replace(/\s+/g, ' ').trim();
-    const index = normalizedSource.toLowerCase().indexOf(query.toLowerCase());
-    if (index < 0) return normalizedSource.slice(0, 90);
-    const start = Math.max(0, index - 26);
-    const end = Math.min(normalizedSource.length, index + query.length + 36);
-    const prefix = start > 0 ? '...' : '';
-    const suffix = end < normalizedSource.length ? '...' : '';
-    return `${prefix}${normalizedSource.slice(start, end)}${suffix}`;
-  };
-
-  const highlightKeyword = (text: string, keyword: string) => {
-    if (!keyword.trim()) return text;
-    const lowerKeyword = keyword.toLowerCase();
-    const regex = new RegExp(`(${escapeRegExp(keyword)})`, 'ig');
-    return text.split(regex).map((part, idx) => (
-      part.toLowerCase() === lowerKeyword ? <span key={`${part}-${idx}`} className="text-red-400 font-bold">{part}</span> : <React.Fragment key={`${part}-${idx}`}>{part}</React.Fragment>
-    ));
-  };
-
-  const searchNotes = (rawKeyword: string) => {
-    const keyword = rawKeyword.trim();
-    if (!keyword) {
-      return [];
-    }
-
-    const nextResults: SearchResultItem[] = [];
-    notes.forEach((note) => {
-      const normalizedTitle = (note.title || '').trim();
-      const titleMatch = normalizedTitle.toLowerCase().includes(keyword.toLowerCase());
-      if (titleMatch) {
-        nextResults.push({
-          id: `${note.id}-title`,
-          noteId: note.id,
-          noteTitle: normalizedTitle || t.untitled,
-          field: 'title',
-          snippet: normalizedTitle || t.untitled,
-        });
-      }
-
-      const contentPieces: string[] = [];
-      if (note.content) contentPieces.push(getPlainTextFromHtml(note.content));
-      if (note.mindMapData?.nodes?.length) contentPieces.push(note.mindMapData.nodes.map(n => n.text || '').join(' '));
-      if (note.blocks?.length) {
-        note.blocks.forEach((block) => {
-          if (block.type === 'mindmap' && block.data?.nodes?.length) {
-            contentPieces.push(block.data.nodes.map((n: any) => n.text || '').join(' '));
-          }
-        });
-      }
-      const mergedContent = contentPieces.join(' ').replace(/\s+/g, ' ').trim();
-      if (mergedContent.toLowerCase().includes(keyword.toLowerCase())) {
-        nextResults.push({
-          id: `${note.id}-content`,
-          noteId: note.id,
-          noteTitle: normalizedTitle || t.untitled,
-          field: 'content',
-          snippet: buildSnippet(mergedContent, keyword),
-        });
-      }
-    });
-
-    return nextResults;
-  };
-
-  useEffect(() => {
-    if (!searchOpen) return;
-    setSearchResults(searchNotes(searchKeyword));
-  }, [searchKeyword, notes, searchOpen, t.untitled]);
-
-  useEffect(() => {
-    if (!searchOpen) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-        setSearchOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [searchOpen]);
 
   useEffect(() => {
     if (!onWorkspaceChange) return;
@@ -4236,8 +4152,33 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     t
   };
 
+  const openFile=(id:string)=>{
+    const n=notes.find(n=>n.id===id);
+    if(!n)return;
+    const path=folderTrail(folders,n.parentId).map(f=>f.id);
+    setExpandedFolders(prev=>new Set([...prev,...path]));setActiveNoteId(id);setViewMode('notes');finishSidebarAction();
+  };
+  const newText=(folderId?:string)=>{
+    const parent=folderId||activeNote?.parentId||folders[0]?.id;
+    if(!parent){openWorkspace('knowledge');return;}
+    setExpandedFolders(prev=>new Set([...prev,...folderTrail(folders,parent).map(f=>f.id)]));
+    sharedTreeProps.createNote(parent,'text');
+  };
+  const graph=()=>{setViewMode('graph');finishSidebarAction()};
+  const actions=[
+    {title:'新建笔记',keywords:'note 笔记',go:()=>newText()},
+    {title:'新建对话',keywords:'chat AI',go:()=>askAbout([])},
+    {title:'打开我的项目',keywords:'项目仓库 projects',go:()=>openWorkspace('projects')},
+    {title:'发现公开项目',keywords:'搜索用户 点星 收藏 discover',go:()=>openWorkspace('discover')},
+    {title:'打开关系图',keywords:'图谱 双向链接 graph',go:graph},
+    {title:'模型与额度',keywords:'连接模型 API models',go:()=>openWorkspace('models')},
+    {title:'Bot / Agent',keywords:'助手 智能体',go:()=>openWorkspace('assets')},
+    {title:'压缩归档',keywords:'archive 上传',go:()=>openWorkspace('archives')},
+    {title:'打开笔记库',keywords:'资料库 knowledge',go:()=>openWorkspace('knowledge')},
+    {title:'查看进度',keywords:'时间线 timeline',go:()=>{setViewMode('timeline');finishSidebarAction()}}
+  ];
   return (
-    <div className="ath-app flex h-[100dvh] athelenena-galaxy text-slate-200 overflow-hidden font-sans">
+    <div className="ath-app simple-workspace flex h-[100dvh] athelenena-galaxy text-slate-200 overflow-hidden font-sans">
       <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} accept="*" />
       <input type="file" ref={imageInputRef} className="hidden" onChange={handleImageUpload} accept="image/*" />
       <input type="file" ref={audioInputRef} className="hidden" onChange={handleAudioUpload} accept="audio/*" />
@@ -4534,32 +4475,15 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         </div>
       )}
 
+      {searchOpen&&<QuickFind notes={notes} folders={folders} notebooks={notebooks} initial={searchKeyword} open={openFile} commands={actions} close={()=>setSearchOpen(false)}/>}
       {syncMessage&&<div role="status" className="ath-file-notice">{syncMessage}</div>}
       <Sidebar open={sidebarOpen} mobile={isMobile} toggle={setSidebarOpen} newChat={()=>askAbout([])}
         zh={lang.startsWith('zh')} running={isProcessing||isRecordingMemoProcessing||formulaConverting}>
           <div className="flex-1 overflow-y-auto px-3 py-3 custom-scrollbar ath-sidebar-scroll">
             <WorkspaceDrawer zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={mode=>openWorkspace(mode)}/>
-            <SlidingDrawer title="My Desktop" storeKey={chatActive?"ath-chat-desktop-drawer":"athelenena-desktop-drawer"} kind="desktop" defaultOpen={!chatActive} key={chatActive?"chat":"desk"} zh={lang.startsWith('zh')}>
+            <div ref={setContextPanel} className="simple-context"/>
+            {inLibrary&&<SlidingDrawer title="My Desktop" storeKey="ath-creative-tools" kind="desktop" defaultOpen={false} zh={lang.startsWith('zh')}>
           <div className="ath-drawer-nav">
-            <button
-              onClick={() => {
-                const target = notes.find((n) => n.type === 'text');
-                if (target) {
-                  setActiveNoteId(target.id);
-                  setViewMode('notes');
-                  if (window.innerWidth < 768) setSidebarOpen(false);
-                  return;
-                }
-                setViewMode('notes');
-                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'text');
-              }}
-              onDoubleClick={() => { sharedTreeProps.createNote(folders[0]?.id || 'f1', 'text'); if(window.innerWidth < 768) setSidebarOpen(false); }}
-              title="Double click to create text note"
-              className="ath-drawer-item" data-active={isTextNoteActive}
-            >
-              <FileText size={16} />
-              <span >{t.notes}</span>
-            </button>
             <button
               onClick={() => {
                 const target = notes.find((n) => n.type === 'mindmap');
@@ -4597,7 +4521,9 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             <button onClick={() => { setViewMode('timeline'); if(window.innerWidth < 768) setSidebarOpen(false); }} className="ath-drawer-item" data-active={viewMode === 'timeline'}><Calendar size={16} /><span >{t.timeline}</span></button>
             <button type="button" className="ath-drawer-item" data-active={viewMode==='graph'} onClick={()=>{setViewMode('graph');if(window.innerWidth<768)setSidebarOpen(false);}}><Share2 size={16}/><span>{t.graph}</span></button>
           </div>
+            </SlidingDrawer>}
               {viewMode==='notes'&&<div className="ath-desktop-tree">
+              <button className="ath-drawer-item" onClick={()=>newText()}><Plus size={16}/>新建笔记</button>
             {selectedNoteIds.size > 0 && (
               <div className="mx-2 mb-3 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-2 flex items-center flex-wrap gap-1 justify-between">
                 <button className="shelf-from-notes" type="button" onClick={()=>askAbout(Array.from(selectedNoteIds,id=>'note:'+id))}><FilePlus size={13}/>{lang.startsWith('zh')?'用所选笔记新建对话':'Chat with selected notes'}</button>
@@ -4636,10 +4562,10 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               );
             })}
               </div>}
-            </SlidingDrawer>
             <div ref={setChatShelf} hidden={!chatActive} className="ath-chat-shelf-host"/>
           </div>
           <div className="ath-account border-t border-slate-900 p-3 bg-slate-950/90">
+            <button className="ath-drawer-item model-settings" data-active={viewMode==='settings'&&aiWorkspaceModule==='models'} onClick={()=>openWorkspace('models')}><Settings2 size={16}/>{lang.startsWith('zh')?'模型与额度':'Models & usage'}</button>
             <ModelQuotaStrip live={liveModels} onOpen={()=>openWorkspace('models')}/>
             {onSignOut && (
               <div className="mb-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-2 py-2">
@@ -4666,11 +4592,10 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
       <main data-chat={chatActive} className="ath-main flex-1 flex flex-col overflow-hidden relative w-full">
         <header className="ath-topbar no-print h-14 border-b border-slate-900 flex items-center justify-between px-4 md:px-6 bg-slate-950/90 backdrop-blur-xl z-[45]">
           {isMobile&&<button aria-label="展开侧栏" className="ath-open-panel" aria-expanded={sidebarOpen} onClick={()=>setSidebarOpen(true)}><Menu size={20}/></button>}
-          <div className="flex-1 min-w-0 ath-breadcrumb"><span>{chatActive&&threadName?threadName:viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===(aiWorkspaceModule==='archives'?'knowledge':aiWorkspaceModule))?.label||t.aiWorkspace):viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
+          <div className="flex-1 min-w-0 ath-breadcrumb"><span>{chatActive&&threadName?threadName:viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===aiWorkspaceModule)?.label||t.aiWorkspace):viewMode==='timeline'?t.timeline:viewMode==='graph'?t.graph:(activeNote?.title||t.notes)}</span></div>
 
           <div className="flex items-center gap-2 pl-2 flex-shrink-0 bg-slate-950 shadow-[-10px_0_20px_#020617]">
-            {chatActive&&<button className="ath-model-link" title="模型与额度" onClick={()=>openWorkspace('models')}><Settings2 size={15}/>{liveModels.dialog.models.length?'管理模型':'连接模型'}</button>}
-            {!chatActive&&<button className="chat-shortcut" type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{
+            {(viewMode==='notes'||viewMode==='timeline')&&<button className="chat-shortcut" type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{
               if(viewMode==='notes'&&activeNote){
                 const sel=window.getSelection();
                 const text=sel&&editorRef.current?.contains(sel.anchorNode)&&editorRef.current?.contains(sel.focusNode)?sel.toString().trim():'';
@@ -4678,73 +4603,12 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               }else if(viewMode==='timeline'&&tasks.length)askAbout(tasks.map(t=>'task:'+t.id));
               else openWorkspace('chat');
             }}>{lang.startsWith('zh')?'问 AI':'Ask AI'}</button>}
-            <div ref={searchRef} className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchOpen((prev) => !prev);
-                  if (!searchOpen) setSearchResults(searchNotes(searchKeyword));
-                }}
-                className="p-2 rounded-xl text-slate-500 hover:bg-slate-800 hover:text-white transition-all flex items-center gap-1"
-                title={lang.startsWith('zh')?'搜索':'Search'}
-              >
-                <Search size={18} />
-              </button>
-              {searchOpen && (
-                <div className="absolute top-full right-0 mt-2 w-[320px] max-w-[86vw] bg-slate-900 border border-slate-700 rounded-xl shadow-xl z-[210]">
-                  <div className="p-2 border-b border-slate-800">
-                    <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg border border-slate-800 bg-slate-950">
-                      <Search size={14} className="text-slate-500" />
-                      <input
-                        type="text"
-                        value={searchKeyword}
-                        onChange={(e) => setSearchKeyword(e.target.value)}
-                        placeholder={t.searchTypeKeyword}
-                        className="bg-transparent w-full text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none"
-                        autoFocus
-                      />
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-2 px-1">
-                      {t.searchMatches}: <span className="text-red-400 font-bold">{searchResults.length}</span>
-                    </div>
-                  </div>
-                  <div className="max-h-72 overflow-y-auto custom-scrollbar p-2 space-y-1">
-                    {!searchKeyword.trim() ? (
-                      <div className="text-xs text-slate-500 px-2 py-3">{t.searchTypeKeyword}</div>
-                    ) : searchResults.length === 0 ? (
-                      <div className="text-xs text-slate-500 px-2 py-3">{t.searchNoMatches}</div>
-                    ) : (
-                      searchResults.map((item) => (
-                        <div
-                          key={item.id}
-                          onDoubleClick={() => {
-                            setActiveNoteId(item.noteId);
-                            setViewMode('notes');
-                            setSearchOpen(false);
-                            if (item.field === 'content') {
-                              setTimeout(() => editorRef.current?.focus(), 80);
-                            }
-                          }}
-                          className="p-2 rounded-lg border border-slate-800 bg-slate-950/70 hover:bg-slate-800/70 transition-colors cursor-default"
-                        >
-                          <div className="text-[11px] text-slate-400 mb-1">
-                            {t.searchNoteLabel}: <span className="text-slate-200 font-bold">{highlightKeyword(item.noteTitle, searchKeyword)}</span>
-                            <span className="mx-1.5 text-slate-600">|</span>
-                            <span className="text-rose-300">{item.field === 'title' ? t.searchTitleHit : t.searchContentHit}</span>
-                          </div>
-                          <div className="text-xs text-slate-200 leading-relaxed">{highlightKeyword(item.snippet, searchKeyword)}</div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            <button className="simple-jump" title="快速查找 (Ctrl / ⌘ + K)" aria-label="快速查找" onClick={()=>openFind()}><Search size={15}/><span>{lang.startsWith('zh')?'快速查找':'Quick find'}</span><kbd>{/Mac|iPhone/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button>
             {/* Language Switcher */}
             <div className="relative">
-                <button onClick={() => setLangOpen(!langOpen)} className="p-2 rounded-xl text-slate-500 hover:bg-slate-800 transition-all flex items-center gap-1">
+                <button aria-label="切换语言" title={lang} onClick={() => setLangOpen(!langOpen)} className="p-2 rounded-xl text-slate-500 hover:bg-slate-800 transition-all flex items-center gap-1">
                     <Globe size={18}/>
-                    <span className="text-[10px] font-bold uppercase">{lang}</span>
+                    
                 </button>
                 {langOpen && (
                     <div className="absolute top-full right-0 mt-2 w-32 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-[200] flex flex-col py-1">
@@ -4762,16 +4626,19 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         <div className="flex-1 overflow-hidden p-2 md:p-6 relative">
           <WorkspaceChat key={ownerId} active={chatActive} shelf={chatShelf} onTitle={setThreadName} onReturn={finishSidebarAction} request={chatRequest} live={liveModels} notes={notes} tasks={tasks}
             folders={folders} notebooks={notebooks} current={activeNoteId} onModels={()=>openWorkspace('models')}
-            onCapture={storeCapture} onOpenNote={id=>{setActiveNoteId(id);setViewMode('notes');}} onOpenAsset={openAsset}/>
+            onCapture={storeCapture} onOpenNote={openFile} onOpenAsset={openAsset}/>
           {viewMode === 'notes' && activeNote ? (
             <div className="h-full flex flex-col gap-4 relative">
               <div className={`flex-1 flex flex-col bg-slate-950 rounded-[20px] md:rounded-[32px] border border-slate-900 overflow-hidden shadow-2xl relative`}>
-                <div className="p-4 border-b border-slate-900 bg-slate-900/10 flex items-center justify-between">
+                <div className="simple-note-head p-4 border-b border-slate-900 bg-slate-900/10 flex items-center justify-between">
                   <FileKind path={folderTrail(folders,activeNote.parentId).map(f=>f.name).join('/')+'/'+activeNote.title} kind={activeNote.type==='handwriting'?'手写':activeNote.type==='mindmap'?'导图':''} size={20}/>
                   <input type="text" value={activeNote.title} onChange={(e) => updateNote(activeNote.id, { title: e.target.value })} className="bg-transparent text-lg md:text-xl font-black focus:outline-none w-full text-white placeholder:text-slate-800" placeholder={t.untitled} />
+                  {activeNote.type==='text'&&<button type="button" aria-expanded={formatVisible} className="note-tool" onMouseDown={e=>e.preventDefault()} onClick={()=>setFormatVisible(!formatVisible)} title="格式、公式与符号" aria-label="格式工具">Aa</button>}
+                  <NoteLinks note={activeNote} notes={notes} open={openFile} search={openFind} graph={graph}/>
+
                 </div>
 
-                {activeNote.type === 'text' && (
+                {activeNote.type === 'text' && formatVisible && (
                   <div className="px-4 py-3 border-b border-slate-900 bg-slate-900/20 flex flex-wrap items-center gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <ScrollDropdown icon={<TypeIcon size={14}/>} type="font" options={FONT_FAMILIES(t)} onChange={(val: string) => applyLocalStyle('font', val)} label={t.font} />
@@ -5086,7 +4953,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             </Suspense>
           ) : viewMode === 'settings' ? (
               <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{t.loading}</div>}>
-                {aiWorkspaceModule==='chat'?null:aiWorkspaceModule==='projects'?<ProjectBrowser key={workspaceLinkRevision} notes={notes} folders={folders} notebooks={notebooks} onCreate={createRepo} onImport={importProject} onAdd={storeCapture} onAsk={askAbout} onOpen={id=>{setActiveNoteId(id);setViewMode('notes');}} onAsset={openAsset} onFolder={createKnowledgeCategory}/>:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={(id) => { setActiveNoteId(id); setViewMode('notes'); }} onCapture={storeCapture} onAsk={askAbout} />}
+                {aiWorkspaceModule==='chat'?null:(aiWorkspaceModule==='projects'||aiWorkspaceModule==='discover')?<ProjectBrowser explore={aiWorkspaceModule==='discover'} dock={dock} onBrowse={other=>openWorkspace(other?'discover':'projects')} key={workspaceLinkRevision} notes={notes} folders={folders} notebooks={notebooks} onCreate={createRepo} onImport={importProject} onAdd={storeCapture} onAsk={askAbout} onOpen={openFile} onAsset={openAsset} onFolder={createKnowledgeCategory}/>:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault dock={dock} newText={newText} graph={graph} key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={openFile} onCapture={storeCapture} onAsk={askAbout} />}
               </Suspense>
           ) : <div className="h-full flex items-center justify-center text-slate-800"><Book size={120} className="opacity-10 animate-pulse" /></div>}
         </div>

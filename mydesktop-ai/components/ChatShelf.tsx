@@ -20,9 +20,9 @@ export default function ChatShelf(p:Props){
   <div className="shelf-controls">
   <div className="shelf-tabs">
    <button aria-pressed={files} onClick={()=>p.setPane('files')}><FolderOpen size={15}/>文件</button>
-   <button aria-pressed={!files} onClick={()=>p.setPane('threads')}><History size={15}/>对话 <small>{p.threads.length}</small></button>
+   <button aria-pressed={!files} onClick={()=>p.setPane('threads')}><History size={15}/>会话 <small>{p.threads.length}</small></button>
   </div>
-  {files&&<><label className="shelf-search"><Search size={15}/><input type="search" aria-label="搜索左侧文件" placeholder="搜索文件或内容" value={search} onChange={e=>{setSearch(e.target.value);setCollapsed(new Set());}}/></label>
+  {files&&<><label className="shelf-search"><Search size={15}/><input type="search" aria-label="搜索对话文件" placeholder="搜索文件" value={search} onChange={e=>{setSearch(e.target.value);setCollapsed(new Set());}}/></label>
    {ids.length>0&&<div className="shelf-choices">
     <button disabled={p.busy} onClick={()=>go(false)} title="将选中文件添加到当前对话">加入当前</button>
     <button onClick={()=>go(true)} className="shelf-create"><Plus size={14}/>新建对话 ({ids.length})</button>
@@ -54,7 +54,7 @@ export default function ChatShelf(p:Props){
      </div>;
     })}
    </div>
-   {!ids.length&&<p className="shelf-caption">勾选文件，可加入当前或新建对话</p>}
+   {!ids.length&&<p className="shelf-caption">勾选文件即可在对话中引用</p>}
   </>:<>
    <div className="shelf-list">{p.threads.map(t=><div className="shelf-thread" key={t.id} data-active={t.id===p.current}>
     <button aria-current={t.id===p.current?'page':undefined} title={t.title} onClick={()=>p.onSwitch(t.id)}>

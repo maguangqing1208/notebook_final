@@ -194,32 +194,35 @@ function ChatSession(p:DeskProps){
  const compose=<div className="chat-bottom">
   <div className="chat-compose">
    <fieldset disabled={busy}>
-    <div className="chat-row">
-     <select aria-label="主模型" value={primary?.id||''} onChange={e=>setFirst(e.target.value)} disabled={!models.length}>
-      {!models.length&&<option value="">请连接模型</option>}
-      {models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
-     </select>
-     <button className="chat-duo" type="button" aria-pressed={duo} onClick={()=>setDuo(!duo)}><span/>双模型协作</button>
-     {duo&&<select aria-label="复核模型" value={reviewer?.id||''} onChange={e=>setSecond(e.target.value)}>
-      {!other.length&&<option value="">需再连接一个模型</option>}
-      {other.map(m=><option key={m.id} value={m.id}>复核 · {m.name}</option>)}</select>}
-    </div>
     {scope==='picked'&&<div className="chat-chips">
      {ids.slice(0,4).map(id=><button key={id} title="移除此资料" onClick={()=>apply(ids.filter(x=>x!==id))}>
       <FileKind size={14} path={pool.find(x=>x.id===id)?.title||''} kind={pool.find(x=>x.id===id)?.kind}/><span>{pool.find(x=>x.id===id)?.title||(loading?'读取中…':'资料不可用')}</span><X size={13}/></button>)}
      {ids.length>4&&<button onClick={()=>pick()}>另有 {ids.length-4} 份</button>}
      <button className="chat-branch" title="用这些资料新建对话" aria-label="用这些资料新建对话" onClick={()=>newWith(ids)}><SquarePen size={13}/>另开对话</button>
     </div>}
-    <textarea aria-label="对话问题" ref={input} maxLength={5000} rows={noHistory?3:2} value={question} placeholder={scope==='none'?'输入问题，或从左侧选择文件…':'希望我怎样处理这些资料？'}
+    <textarea aria-label="对话问题" ref={input} maxLength={5000} rows={noHistory?3:2} value={question} placeholder={scope==='none'?'输入问题，或引用资料…':'希望我怎样处理这些资料？'}
      onChange={e=>setQuestion(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();void prepare();}}}/>
    </fieldset>
    <div className="chat-actions">
-    <select disabled={busy} aria-label="资料范围" value={scope} onChange={e=>{if(e.target.value==='picked')pick();else if(e.target.value==='current')apply([current!.id]);else apply([],e.target.value as Scope);}}>
-     <option value="none">普通对话</option>{current&&<option value="current">当前笔记</option>}
-     <option value="picked">{ids.length?'已选 '+ids.length+' 份':'指定资料'}</option><option value="whole">全工作区</option>
-    </select>
-    <button disabled={busy} onClick={()=>pick()}><Files size={15}/>{ids.length?'调整资料':'选择资料'}</button>
     <label title="上传本地文件"><Paperclip size={17}/><input type="file" aria-label="上传本地文件" disabled={busy} accept={LOCAL_IMPORT_ACCEPT+',.py,.ts,.tsx,.js,.jsx,.mjs,.yaml,.yml,.sql,.css,.html,.rs,.go,.java,.cpp,.r'} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void upload(f);}}/></label>
+    <div className="simple-scope">
+     <select disabled={busy} aria-label="资料范围" value={scope} onChange={e=>{if(e.target.value==='picked')pick();else if(e.target.value==='current')apply([current!.id]);else apply([],e.target.value as Scope);}}>
+      <option value="none">{scope==='none'?'引用资料':'不引用资料'}</option>
+      <option value="picked">{scope==='picked'?'已选 '+ids.length+' 份':'选择文件…'}</option>
+      {current&&<option value="current">当前笔记</option>}<option value="whole">全工作区</option>
+     </select>
+     {scope==='picked'&&<button disabled={busy} title="调整资料" aria-label="调整资料" onClick={()=>pick()}><Files size={15}/></button>}
+    </div>
+    <div className="chat-row" data-duo={duo}>
+     <select aria-label="主模型" value={primary?.id||''} onChange={e=>setFirst(e.target.value)} disabled={busy||!models.length}>
+      {!models.length&&<option value="">请连接模型</option>}
+      {models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
+     </select>
+     <button disabled={busy} className="chat-duo" type="button" aria-pressed={duo} onClick={()=>setDuo(!duo)}><span/>双模型协作</button>
+     {duo&&<select disabled={busy} aria-label="复核模型" value={reviewer?.id||''} onChange={e=>setSecond(e.target.value)}>
+      {!other.length&&<option value="">需再连接一个模型</option>}
+      {other.map(m=><option key={m.id} value={m.id}>复核 · {m.name}</option>)}</select>}
+    </div>
     {busy?<button className="chat-send" aria-label="停止" onClick={()=>ctrl.current?.abort()}><Square size={14}/></button>:
      primary?<button className="chat-send" aria-label={demo&&scope!=='whole'?'发送':'预览并发送'} disabled={!question.trim()||loading||duo&&!reviewer} onClick={prepare}><ArrowUp size={21}/></button>:
       <button className="chat-link" onClick={p.onModels}>连接模型</button>}
@@ -227,13 +230,13 @@ function ChatSession(p:DeskProps){
   </div>
   {status&&<p role="status">{status}</p>}{error&&<p role="alert">{error}</p>}
   {remote.error&&<p>{remote.error} 加载失败 <button className="chat-link" onClick={p.refresh}>重试</button></p>}
-  <p className="chat-disclosure">{demo?'本地演示 · 仅摘录和核对引用，未调用大模型':!primary?'连接模型后即可提问':'发送前可预览内容 · '+(duo?'两次模型调用':'一次模型调用')}
-   {scope==='whole'?' · 本地检索后选取相关片段':scope==='none'?' · 未附带资料':''}</p>
+  <p className="chat-disclosure">{demo?'本地演示 · 仅摘录原文，未调用大模型':!primary?'连接模型后即可提问':'发送前可预览内容 · '+(duo?'两次模型调用':'一次模型调用')}
+   {scope==='whole'?' · 本地检索后选取相关片段':''}</p>
  </div>;
  return <section className="ath-chat" aria-label="AI 对话">
   {shelf}
   {noHistory?<div className="chat-scroll chat-start"><div className="chat-center">
-   <BrandMark size={76}/><h1>{ids.length===1?'想了解这份资料的什么内容？':ids.length?'想怎样处理这些资料？':'今天想处理什么？'}</h1>
+   <BrandMark size={66}/><h1>{ids.length===1?'想了解这份资料的什么内容？':ids.length?'想怎样处理这些资料？':'今天想做什么？'}</h1>
    {compose}
    <div className="chat-quick">
     {ids.length>0?<button onClick={()=>shortcut(ids,'请总结所选资料，列出重点并标明出处。')}><BookOpen size={16}/>总结所选资料</button>:current&&<button onClick={()=>shortcut([current.id],'请总结这篇笔记，列出重点和下一步。')}><BookOpen size={16}/>总结当前笔记</button>}
