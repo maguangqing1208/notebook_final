@@ -150,3 +150,11 @@ html body .simple-workspace .ath-topbar>div:last-child{background:transparent!im
  .simple-dialog{margin:6dvh auto auto}
  .simple-dialog input{font-size:13px}
 }
+.note-graph{height:100%;width:100%;position:relative;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--hair);border-radius:16px;background:#fff}
+.note-graph header{position:absolute;top:0;left:0;right:0;padding:16px;pointer-events:none;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#646d82}
+.note-graph label{pointer-events:auto;display:flex;align-items:center;gap:7px;cursor:pointer;color:#46426c;background:#f6f5fb;padding:7px 10px;border-radius:8px}
+.note-graph input{accent-color:var(--iris)}
+.note-graph p{position:absolute;top:46%;padding:1rem;width:100%;font-size:14px;text-align:center;color:#555e75}
+.note-graph svg g[role=button]:is(:hover,:focus) text{fill:#583bc0;font-weight:700!important}
+.note-graph svg g[role=button]:is(:hover,:focus) circle{stroke:#c6bef8;stroke-width:5px}
+@media(max-width:850px){.note-graph header span{display:none}}

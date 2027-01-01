@@ -4945,8 +4945,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               </div>
             </div>
           ) : viewMode === 'graph' ? (
-            <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">Loading graph...</div>}>
-              <GraphView notes={notes} onNoteSelect={(id) => { setActiveNoteId(id); setViewMode('notes'); }} />
+            <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{lang.startsWith('zh')?'正在打开关系图…':'Loading graph…'}</div>}>
+              <GraphView zh={lang.startsWith('zh')} notes={notes} onNoteSelect={openFile} />
             </Suspense>
           ) : viewMode === 'timeline' ? (
             <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">Loading timeline...</div>}>
