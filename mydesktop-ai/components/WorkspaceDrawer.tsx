@@ -36,13 +36,13 @@ export function SlidingDrawer({title,storeKey,zh,kind='ai',defaultOpen=true,chil
  </section>;
 }
 
-export default function WorkspaceDrawer({zh,active,onSelect}:{zh:boolean;active:WorkspaceModule|null;onSelect:(mode:WorkspaceModule)=>void}) {
+export default function WorkspaceDrawer({zh,active,onSelect,compact=false}:{compact?:boolean;zh:boolean;active:WorkspaceModule|null;onSelect:(mode:WorkspaceModule)=>void}) {
  const all=workspaceItems(zh),area=navigationArea(active);
- const menu=(m:typeof all[number],selected:boolean,alias?:string)=><button type="button" key={m.mode} className="ath-drawer-item" aria-current={selected?'page':undefined} data-active={selected} onClick={()=>onSelect(m.mode)}>
-  <m.icon size={17}/><span>{alias||m.label}</span></button>;
+ const menu=(m:typeof all[number],selected:boolean,alias?:string)=><button type="button" key={m.mode} aria-label={compact?m.label:undefined} title={compact?m.label:undefined} className="ath-drawer-item" aria-current={selected?'page':undefined} data-active={selected} onClick={()=>onSelect(m.mode)}>
+  <m.icon size={compact?19:17}/>{!compact&&<span>{alias||m.label}</span>}</button>;
  return <>
-  <nav aria-label={zh?'主导航':'Navigation'} className="ath-drawer-nav simple-nav">{all.slice(0,3).map(m=>menu(m,area===m.mode))}</nav>
-  {area==='knowledge'&&<nav aria-label={zh?'资料库视图':'Library views'} className="ath-drawer-nav simple-secondary">
+  <nav aria-label={zh?'主导航':'Navigation'} className={compact?"rail-nav":"ath-drawer-nav simple-nav"}>{all.slice(0,3).map(m=>menu(m,area===m.mode))}</nav>
+  {!compact&&area==='knowledge'&&<nav aria-label={zh?'资料库视图':'Library views'} className="ath-drawer-nav simple-secondary">
    {menu(all[1],active==='knowledge'||active===null,zh?'笔记':'Notes')}
    {all.slice(3,6).map(m=>menu(m,m.mode===active))}
   </nav>}

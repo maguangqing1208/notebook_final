@@ -11,6 +11,12 @@ export function quickSearch(items,query){
  }
  return matching.sort((a,b)=>b.score-a.score).map(x=>x.f);
 }
+export function quickCommands(commands,query){
+ const q=query.trim();
+ if(!q)return commands.slice(0,3);
+ const term=q.replace(/^>/,'').trim().toLowerCase();
+ return commands.filter(c=>(c.title+' '+c.keywords).toLowerCase().includes(term));
+}
 export function navigationArea(mode){
  if(mode==='discover'||mode==='chat'||mode==='models')return mode;
  return 'knowledge';

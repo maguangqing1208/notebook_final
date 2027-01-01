@@ -12,6 +12,9 @@ html body .simple-workspace .ath-topbar>div:last-child{background:transparent!im
 .simple-context .simple-explore button:nth-child(5){margin-top:16px}
 .simple-workspace .model-settings{font-size:13px;margin:0 0 5px;color:#4c5365}
 .simple-workspace .ath-rail{background:#f8f9fd}
+.simple-workspace .rail-nav{display:flex;flex-direction:column;gap:7px;padding-top:12px;border-top:1px solid var(--hair)}
+.simple-workspace .rail-nav button.ath-drawer-item{width:36px;padding:0;min-height:36px;justify-content:center}
+.simple-workspace .rail-nav button[aria-current]{background:#eae7fb;color:var(--iris)}
 .simple-workspace .ath-brand-header h1{letter-spacing:-.035em}
 .simple-workspace .ath-account{padding:9px 12px!important}
 .simple-workspace .ath-account>.mb-2{margin-bottom:4px;padding:2px 5px}
@@ -51,7 +54,7 @@ html body .simple-workspace .ath-topbar>div:last-child{background:transparent!im
 .quick-results button{width:100%}
 .quick-results button span,.quick-results small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .quick-results button small{font-size:12px;margin-top:3px;color:#737c91}
-.quick-results button[data-focus=true],.simple-dialog button:hover{background:#f1effc;color:#5136a5}
+.quick-results button[data-focus=true],.link-panel button:hover,.quick-inner>label button:hover{background:#f1effc;color:#5136a5}
 .link-panel{padding:16px 18px}
 .link-panel header{justify-content:space-between;font-size:17px;padding-left:10px}
 .link-panel header strong{overflow-wrap:anywhere}
@@ -101,12 +104,13 @@ html body .simple-workspace .ath-topbar>div:last-child{background:transparent!im
 .vault-row[aria-pressed=true]{background:#edeafb}
 .vault-row[aria-pressed=true] strong{color:#5240a3}
 .vault-list .kb-search-panel{margin-top:auto}
-.note-library .vault-reader{margin:0;overflow:auto;min-width:0;max-height:max(520px,calc(100dvh - 252px));padding:clamp(16px,2.4vw,34px);border:0;border-radius:0;box-shadow:none;scrollbar-width:thin}
+.note-library .vault-reader{display:block;margin:0;overflow:auto;min-width:0;max-height:max(520px,calc(100dvh - 252px));padding:clamp(16px,2.4vw,34px);border:0;border-radius:0;box-shadow:none;scrollbar-width:thin}
 .vault-location,.vault-tags,.filter-clear{display:flex;align-items:center;gap:7px;color:var(--quiet);font-size:12px;flex-wrap:wrap;overflow-wrap:anywhere}
 .note-library .vault-reader h2{font-size:23px;line-height:1.38;font-weight:650;letter-spacing:-.025em;margin:13px 0;overflow-wrap:anywhere}
 .vault-tags button,.filter-clear{color:var(--iris);font-size:12px;padding:4px 8px;background:var(--wash);border-radius:6px;margin:10px 0 0}
 .vault-body{font-size:15px;white-space:pre-wrap;color:#343c50;line-height:1.93;overflow-wrap:anywhere;margin:17px 0 24px}
 .note-library .vault-reader :is(.kb-optional,.kb-relations,.kb-attachments){border:none;border-top:1px solid #edecf2;border-radius:0;padding:13px 0;margin:0;box-shadow:none}
+.note-library .vault-reader details.kb-optional{background:transparent}
 .note-library .vault-reader .kb-relations>div{min-width:0;padding:5px 0;background:white;border:none}
 .note-library .kb-optional summary{font-size:13px;font-weight:500}
 .note-library .kb-meta{display:flex;gap:7px;flex-wrap:wrap}

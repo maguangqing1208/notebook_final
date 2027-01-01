@@ -4477,7 +4477,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
       {searchOpen&&<QuickFind notes={notes} folders={folders} notebooks={notebooks} initial={searchKeyword} open={openFile} commands={actions} close={()=>setSearchOpen(false)}/>}
       {syncMessage&&<div role="status" className="ath-file-notice">{syncMessage}</div>}
-      <Sidebar open={sidebarOpen} mobile={isMobile} toggle={setSidebarOpen} newChat={()=>askAbout([])}
+      <Sidebar rail={<WorkspaceDrawer compact zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={openWorkspace}/>}
+        open={sidebarOpen} mobile={isMobile} toggle={setSidebarOpen} newChat={()=>askAbout([])}
         zh={lang.startsWith('zh')} running={isProcessing||isRecordingMemoProcessing||formulaConverting}>
           <div className="flex-1 overflow-y-auto px-3 py-3 custom-scrollbar ath-sidebar-scroll">
             <WorkspaceDrawer zh={lang.startsWith('zh')} active={viewMode==='settings'?aiWorkspaceModule:null} onSelect={mode=>openWorkspace(mode)}/>
@@ -4952,7 +4953,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               <ProjectTimeline tasks={tasks} onAddTask={handleAddTask} onUpdateTask={handleUpdateTask} onDeleteTask={handleDeleteTask} onImportTasks={handleImportTasks} notes={notes} lang={lang} t={t} />
             </Suspense>
           ) : viewMode === 'settings' ? (
-              <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{t.loading}</div>}>
+              <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500" role="status">{lang.startsWith('zh')?'加载中…':'Loading…'}</div>}>
                 {aiWorkspaceModule==='chat'?null:(aiWorkspaceModule==='projects'||aiWorkspaceModule==='discover')?<ProjectBrowser explore={aiWorkspaceModule==='discover'} dock={dock} onBrowse={other=>openWorkspace(other?'discover':'projects')} key={workspaceLinkRevision} notes={notes} folders={folders} notebooks={notebooks} onCreate={createRepo} onImport={importProject} onAdd={storeCapture} onAsk={askAbout} onOpen={openFile} onAsset={openAsset} onFolder={createKnowledgeCategory}/>:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault dock={dock} newText={newText} graph={graph} key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={openFile} onCapture={storeCapture} onAsk={askAbout} />}
               </Suspense>
           ) : <div className="h-full flex items-center justify-center text-slate-800"><Book size={120} className="opacity-10 animate-pulse" /></div>}

@@ -4,8 +4,8 @@ import {panelWidth} from '../services/chatThreads.mjs';
 import BrandMark from './BrandMark';
 const key='ath-sidebar-size-v1';
 function readWidth(){try{return panelWidth(localStorage.getItem(key))}catch{return 298}}
-type Props={open:boolean;mobile:boolean;toggle:(value:boolean)=>void;newChat:()=>void;children:React.ReactNode;zh:boolean;running:boolean};
-export default function Sidebar({open,mobile,toggle,newChat,children,zh,running}:Props){
+type Props={rail?:React.ReactNode;open:boolean;mobile:boolean;toggle:(value:boolean)=>void;newChat:()=>void;children:React.ReactNode;zh:boolean;running:boolean};
+export default function Sidebar({rail,open,mobile,toggle,newChat,children,zh,running}:Props){
  const [width,setWidth]=useState(readWidth),[dragging,setDragging]=useState(false);
  const start=useRef<{x:number;size:number;previous:number}|null>(null),pane=useRef<HTMLElement>(null);
  useEffect(()=>{
@@ -26,6 +26,7 @@ export default function Sidebar({open,mobile,toggle,newChat,children,zh,running}
   {!open&&!mobile&&<div className="ath-rail">
    <button title={label} aria-label={label} onClick={()=>toggle(true)}><PanelLeftOpen size={19}/></button>
    <button aria-label={zh?'新对话':'New chat'} title={zh?'新对话':'New chat'} onClick={newChat}><SquarePen size={19}/></button>
+   {rail}
   </div>}
   <aside ref={pane} id="ath-navigation" aria-hidden={!open} aria-label={zh?'侧栏':'Sidebar'} className="ath-sidebar flex flex-col">
    <div className="ath-brand-header">

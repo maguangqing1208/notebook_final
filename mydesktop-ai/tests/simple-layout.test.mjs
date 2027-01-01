@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {quickSearch,navigationArea} from '../services/switcher.mjs';
+import {quickSearch,quickCommands,navigationArea} from '../services/switcher.mjs';
 const documents=[
  {id:'a',title:'纪录',tags:['草稿'],path:'项目 / 笔记',text:'alpha code'},
  {id:'b',title:'Alpha',tags:['草稿','review'],path:'项目 / 会议',text:'2026'},
@@ -18,4 +18,11 @@ test('quick find combines path, text and exact tags, prefers titles and keeps so
  assert.deepEqual(ids('会议 2026'),['b']);
  assert.deepEqual(ids('missing'),[]);
  assert.deepEqual(ids(''),['a','b','c']);
+});
+test('empty palette leaves space for recent files and > keeps all commands accessible',()=>{
+ const commands=['笔记','新对话','我的项目','关系图'].map(title=>({title,keywords:title==='关系图'?'Graph':''}));
+ assert.deepEqual(quickCommands(commands,' '),commands.slice(0,3));
+ assert.deepEqual(quickCommands(commands,'>'),commands);
+ assert.deepEqual(quickCommands(commands,'> graph'),[commands[3]]);
+ assert.deepEqual(quickCommands(commands,'关系'),[commands[3]]);
 });
