@@ -9,7 +9,6 @@ html body .simple-workspace .ath-topbar>div:last-child{background:transparent!im
 .simple-workspace .simple-secondary,.simple-context:not(:empty),.simple-workspace .ath-chat-shelf-host:not([hidden]){border-top:1px solid var(--hair);padding-top:12px;margin:10px 0 0}
 .simple-workspace .simple-secondary .ath-drawer-item,.simple-workspace .simple-explore .ath-drawer-item{color:#505971;gap:11px;font-size:13px}
 .simple-workspace .simple-secondary button[data-active=true],.simple-workspace .simple-explore button[data-active=true]{color:var(--iris);background:#eeeef9}
-.simple-context .simple-explore button:nth-child(5){margin-top:16px}
 .simple-workspace .model-settings{font-size:13px;margin:0 0 5px;color:#4c5365}
 .simple-workspace .ath-rail{background:#f8f9fd}
 .simple-workspace .rail-nav{display:flex;flex-direction:column;gap:7px;padding-top:12px;border-top:1px solid var(--hair)}
@@ -195,3 +194,10 @@ html body .simple-workspace .ath-topbar>div:last-child{background:transparent!im
  .simple-workspace .ath-repos .simple-explore [role=group]+[role=group]{border:none;padding-left:0}
 }
 @media(max-width:390px){.simple-workspace .category-tabs button svg,.simple-dialog button.find-switch svg{display:none}}
+
+/* Always slide the drawer, but do not slide a clickable tab into its neighbour's hit area. */
+@media(min-width:768px){
+ .simple-workspace:has(.category-tabs) .ath-sidebar-shell{transition:none}
+ html body .simple-workspace:has(.category-tabs) .ath-sidebar-shell .ath-sidebar{left:0;right:auto}
+ .simple-workspace:has(.category-tabs) .ath-sidebar-shell[data-open=false] .ath-sidebar{transform:translateX(-100%)}
+}

@@ -4177,6 +4177,15 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     openWorkspace('chat');setChatPanel({pane});setSidebarOpen(true);
   };
   const explore=(section:string)=>{setDiscoverPanel({section});openWorkspace('discover');};
+  const openCreativeNote=(kind:'mindmap'|'handwriting')=>{
+    const existing=notes.find(n=>n.type===kind);
+    if(existing){openFile(existing.id);return;}
+    const folderId=activeNote?.parentId||folders[0]?.id;
+    if(!folderId){openWorkspace('knowledge');return;}
+    setViewMode('notes');
+    sharedTreeProps.createNote(folderId,kind);
+    finishSidebarAction();
+  };
   const actions=[
     {group:'AI 对话',title:'新建对话',keywords:'模型 提问 协作 对比 AI chat',go:()=>askAbout([]),quick:2},
     {group:'AI 对话',title:'引用文件',keywords:'附件 选择资料 分析',go:()=>chatView('files')},
@@ -4184,6 +4193,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     {group:'知识库',title:'新建笔记',keywords:'note 写作',go:()=>newText(),quick:1},
     {group:'知识库',title:'笔记与文件',keywords:'资料库 文件夹 书柜 分类 标签 上传 收集 剪藏 knowledge',go:()=>openWorkspace('knowledge')},
     {group:'知识库',title:'关系图',keywords:'图谱 双向链接 反向链接 graph',go:graph},
+    {group:'知识库',title:'思维导图',keywords:'创作工具 脑图 mindmap',go:()=>openCreativeNote('mindmap')},
+    {group:'知识库',title:'手写',keywords:'创作工具 书写 手写板 handwriting',go:()=>openCreativeNote('handwriting')},
     {group:'知识库',title:'压缩归档',keywords:'archive 文件 上传 下载',go:()=>openWorkspace('archives')},
     {group:'我的项目',title:'项目文件',keywords:'仓库 项目 发布 新建 公开 私有 代码 Skill 上传 projects',go:()=>openWorkspace('projects'),quick:3},
     {group:'我的项目',title:'Bot / Agent',keywords:'机器人 助手 智能体 引用 配置 导入',go:()=>openWorkspace('assets')},
@@ -4500,40 +4511,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             <div ref={setContextPanel} className="simple-context"/>
             {inLibrary&&<SlidingDrawer title={lang.startsWith('zh')?'创作工具':'Writing tools'} storeKey="ath-creative-tools" kind="desktop" defaultOpen={false} zh={lang.startsWith('zh')}>
           <div className="ath-drawer-nav">
-            <button
-              onClick={() => {
-                const target = notes.find((n) => n.type === 'mindmap');
-                if (target) {
-                  setActiveNoteId(target.id);
-                  setViewMode('notes');
-                  if (window.innerWidth < 768) setSidebarOpen(false);
-                  return;
-                }
-                setViewMode('notes');
-                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'mindmap');
-              }}
-              className="ath-drawer-item" data-active={isMindMapActive}
-            >
-              <Share2 size={16} />
-              <span >{t.mindmap}</span>
-            </button>
-            <button
-              onClick={() => {
-                const target = notes.find((n) => n.type === 'handwriting');
-                if (target) {
-                  setActiveNoteId(target.id);
-                  setViewMode('notes');
-                  if (window.innerWidth < 768) setSidebarOpen(false);
-                  return;
-                }
-                setViewMode('notes');
-                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'handwriting');
-              }}
-              className="ath-drawer-item" data-active={isHandwritingActive}
-            >
-              <PenTool size={16} />
-              <span >{t.handwriting}</span>
-            </button>
+            <button onClick={()=>openCreativeNote('mindmap')} className="ath-drawer-item" data-active={isMindMapActive}><Share2 size={16}/><span>{t.mindmap}</span></button>
+            <button onClick={()=>openCreativeNote('handwriting')} className="ath-drawer-item" data-active={isHandwritingActive}><PenTool size={16}/><span>{t.handwriting}</span></button>
           </div>
             </SlidingDrawer>}
               {viewMode==='notes'&&<div className="ath-desktop-tree">
