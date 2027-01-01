@@ -61,6 +61,7 @@ process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
 function getServerPort() {
+  if (process.env.PORT && /^\d+$/.test(process.env.PORT)) return Number(process.env.PORT);
   const envPath = path.resolve(".env.server");
   if (!fs.existsSync(envPath)) return 8787;
   const raw = fs.readFileSync(envPath, "utf8");
@@ -86,9 +87,14 @@ function isPortListening(port) {
 }
 
 const serverPort = getServerPort();
+if(!Number.isInteger(serverPort)||serverPort<1||serverPort>65535)throw new Error("Invalid backend port");
+process.env.PORT=String(serverPort);
+process.env.MYDESKTOP_API_PORT=String(serverPort);
 const serverAlreadyRunning = await isPortListening(serverPort);
 if (serverAlreadyRunning) {
-  process.stdout.write(`[dev] backend already running on port ${serverPort}, skip dev:server\n`);
+  let health;try{const response=await fetch(`http://127.0.0.1:${serverPort}/api/health`,{signal:AbortSignal.timeout(1500)});health=await response.json();}catch{}
+  if(health?.service!=="mydesktop")throw new Error(`Port ${serverPort} is occupied by another service; stop it or change PORT in .env.server.`);
+  process.stdout.write(`[dev] MyDesktop backend already running on port ${serverPort}, skip dev:server\n`);
 } else {
   start("server", "dev:server");
 }

@@ -74,4 +74,4 @@ export interface ProjectTask {
   createdAt: number;
 }
 
-export type ViewMode = 'notes' | 'canvas' | 'timeline' | 'graph' | 'settings';
+export type ViewMode = 'notes' | 'canvas' | 'timeline' | 'graph' | 'settings' | 'vault';

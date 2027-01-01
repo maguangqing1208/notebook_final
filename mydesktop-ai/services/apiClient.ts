@@ -1,7 +1,8 @@
+import { beginBrandActivity } from './brandActivity';
 function resolveApiBase(): string {
   const configured = (import.meta.env.VITE_AI_API_BASE_URL as string | undefined)?.trim();
   if (configured) return configured.replace(/\/+$/, "");
-  if (import.meta.env.DEV) return "http://localhost:8787";
+  if (import.meta.env.DEV) return ""; // Vite same-origin /api proxy; one backend-port setting.
   if (typeof window !== "undefined" && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
     return window.location.origin;
   }
@@ -100,7 +101,7 @@ export function setRefreshToken(token: string): void {
   }
 }
 
-export async function apiPost<T>(path: string, body: Record<string, unknown>, withAuth = false): Promise<T> {
+export async function apiPost<T>(path: string, body: Record<string, unknown>, withAuth = false, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -109,13 +110,13 @@ export async function apiPost<T>(path: string, body: Record<string, unknown>, wi
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${apiBase}${path}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-
-  return parseJsonOrThrow<T>(response, path);
+  const done = (path.startsWith("/api/ai/") || path === "/api/registry/search" && body.ask === true) ? beginBrandActivity() : () => {};
+  try {
+    const response = await fetch(`${apiBase}${path}`, {method:"POST",headers,body:JSON.stringify(body),signal});
+    const result=await parseJsonOrThrow<T>(response,path);
+    if(path.startsWith('/api/registry/assets')||path.startsWith('/api/registry/archives'))window.dispatchEvent(new Event('athelenena-storage-changed'));
+    return result;
+  } catch(e) { if(e instanceof ApiHttpError&&e.status===413&&/storage quota/i.test(e.message)) window.dispatchEvent(new Event('athelenena-storage-quota')); throw e; } finally { done(); }
 }
 
 export async function apiGet<T>(path: string, withAuth = false): Promise<T> {

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="athelenena">
+ <defs>
+  <linearGradient id="plum" x1=".32" y1="0" x2=".6" y2="1">
+   <stop stop-color="#c5a5ff"/><stop offset=".55" stop-color="#ad8afa"/><stop offset="1" stop-color="#9169ed"/>
+  </linearGradient>
+  <path id="star" d="M64 6C76 6 80 20 86 31Q88 35 94 36C109 38 122 38 124 50C126 61 114 69 105 78Q102 81 103 88C105 102 108 116 98 121C88 126 76 116 69 113Q64 110 59 113C52 116 40 126 30 121C20 116 23 102 25 88Q26 81 23 78C14 69 2 61 4 50C6 38 19 38 34 36Q40 35 42 31C48 20 52 6 64 6Z"/>
+ </defs>
+ <use href="#star" fill="url(#plum)" stroke="#9468e6" stroke-width="2.2"/>
+ <path d="M53 26Q58 15 65 15" fill="none" stroke="#f1e1ff" stroke-opacity=".72" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

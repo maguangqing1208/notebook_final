@@ -1,0 +1,30 @@
+name: V2 staging checks
+on:
+  pull_request:
+    branches: [master]
+    paths: ['mydesktop-ai/**', '.github/workflows/v2-staging-checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: mydesktop-ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mydesktop-ai/package-lock.json
+      - run: npm ci
+      - run: node --test tests/*.test.mjs
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mydesktop-v2-original-ui-build
+          path: mydesktop-ai/dist
+          retention-days: 7

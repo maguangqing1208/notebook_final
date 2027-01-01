@@ -2,7 +2,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import type { WorkspaceState } from './App';
+import BrandMark from './components/BrandMark';
 import { AuthGate } from './components/AuthGate';
+import { PublicAgent } from './components/AgentVault';
 import { authService, type AppSession } from './services/authService';
 import { workspaceService } from './services/workspaceService';
 
@@ -138,8 +140,8 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
 
   if (loading) {
     return (
-      <div className="h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-indigo-600/20 border-t-indigo-500 rounded-full animate-spin" />
+      <div className="h-screen w-screen athelenena-galaxy text-slate-200 flex items-center justify-center">
+        <BrandMark size={66} running/>
       </div>
     );
   }
@@ -147,12 +149,14 @@ const WorkspaceShell: React.FC<{ session: AppSession }> = ({ session }) => {
   return (
     <React.Suspense
       fallback={
-        <div className="h-screen w-screen bg-[#020617] text-slate-200 flex items-center justify-center">
-          <div className="w-10 h-10 border-4 border-indigo-600/20 border-t-indigo-500 rounded-full animate-spin" />
+        <div className="h-screen w-screen athelenena-galaxy text-slate-200 flex items-center justify-center">
+          <BrandMark size={66} running/>
         </div>
       }
     >
       <App
+        key={session.user.id}
+        ownerId={session.user.id}
         initialWorkspace={workspace}
         onWorkspaceChange={handleWorkspaceChange}
         userDisplayName={userDisplayName}
@@ -168,8 +172,9 @@ if (!rootElement) {
 }
 
 const root = ReactDOM.createRoot(rootElement);
+const share = new URLSearchParams(window.location.search).get('mdshare');
 root.render(
   <React.StrictMode>
-    <AuthGate>{(session) => <WorkspaceShell session={session} />}</AuthGate>
+    {share ? <PublicAgent token={share} /> : <AuthGate>{(session) => <WorkspaceShell session={session} />}</AuthGate>}
   </React.StrictMode>
 );

@@ -48,15 +48,21 @@ function normalizeText(raw: string): string {
     .trim();
 }
 
+function ocrResourceOptions() {
+  const {VITE_OCR_WORKER_PATH, VITE_OCR_CORE_PATH,VITE_OCR_LANG_PATH}=import.meta.env;
+  return {...(VITE_OCR_WORKER_PATH?{workerPath:VITE_OCR_WORKER_PATH}:{}),...(VITE_OCR_CORE_PATH?{corePath:VITE_OCR_CORE_PATH}:{}),...(VITE_OCR_LANG_PATH?{langPath:VITE_OCR_LANG_PATH}:{})};
+}
 async function getWorker(language: string): Promise<TesseractWorker> {
   const { createWorker } = await import('tesseract.js');
   if (!workerPromise) {
     workerLang = language;
     workerPromise = createWorker(language, 1, {
+      ...ocrResourceOptions(),
       logger: () => {
         // Intentionally quiet in production UI.
       },
     }) as Promise<TesseractWorker>;
+    workerPromise=workerPromise.catch(e=>{workerPromise=null;workerLang='';throw e;});
     return workerPromise;
   }
 
@@ -679,7 +685,7 @@ export const tesseractService = {
 
       if (!best.text) {
         try {
-          const fallback = await recognize(base64Image, language);
+          const fallback = await recognize(base64Image, language, ocrResourceOptions());
           const fallbackText = normalizeText(fallback.data.text || '');
           const fallbackConfidence = Number(fallback.data.confidence) || 0;
           if (fallbackText) {

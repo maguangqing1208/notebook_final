@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"MyDesktop Capture","version":"2.0.0","description":"Explicitly capture selected text or Bot/Agent links into your MyDesktop account.","permissions":["contextMenus","storage"],"background":{"service_worker":"worker.js"},"options_page":"options.html","action":{"default_title":"Configure MyDesktop"}}

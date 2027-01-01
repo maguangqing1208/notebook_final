@@ -1,7 +1,7 @@
 ﻿
 import React, { useState, useMemo, useRef, useEffect, lazy, Suspense } from 'react';
 import { 
-  Plus, 
+  LayoutGrid, Plus,
   FileText, 
   PenTool, 
   Calendar, 
@@ -62,7 +62,24 @@ import { Note, Notebook, Folder as FolderType, ProjectTask, ViewMode, NoteStyle,
 import { HandwritingCanvas, HandwritingCanvasRef } from './components/HandwritingCanvas';
 import { MindMapCanvas, MindMapCanvasRef } from './components/MindMapCanvas';
 import { geminiService } from './services/geminiService';
-import { tesseractService } from './services/tesseractService';
+const AgentVault = lazy(() => import('./components/AgentVault').then(m => ({ default: m.AgentVault })));
+import ProjectBrowser from './components/ProjectBrowser';
+import {useFileSync} from './components/useFileSync';
+import {templateFolders,uniqueProjectTitle} from './services/projectFiles.mjs';
+import {folderTrail} from './components/KnowledgeLibrary';
+import FileKind from './components/FileKind';
+import Sidebar from './components/Sidebar';
+import WorkspaceChat, {type ChatRequest} from './components/WorkspaceChat';
+import BrandMark from './components/BrandMark';
+import {QuickFind,NoteLinks} from './components/QuickFind';
+import './components/SimpleLayout.css';
+import {discoveryGroups} from './services/switcher.mjs';
+import WorkspaceDrawer, { SlidingDrawer, WorkspaceTabs, workspaceItems, type Destination, type WorkspaceModule } from './components/WorkspaceDrawer';
+import {useLiveModels} from './components/useLiveModels';
+import ModelHub,{ModelQuotaStrip,loadHub,storeHub,type HubData} from './components/ModelHub';
+import StorageUpgrade, { type StorageStatus, FREE_STORAGE_BYTES } from './components/StorageUpgrade';
+import { apiGet } from './services/apiClient';
+import { recognizeImage } from './services/imageRecognition';
 
 const GraphView = lazy(() => import('./components/GraphView').then((m) => ({ default: m.GraphView })));
 const ProjectTimeline = lazy(() => import('./components/ProjectTimeline').then((m) => ({ default: m.ProjectTimeline })));
@@ -86,14 +103,14 @@ const ensureMathlive = async (): Promise<(latex: string) => string> => {
 
 // --- Translation Data ---
 const BASE_TRANSLATION = {
-  appTitle: 'My Desktop',
+  appTitle: 'athelenena',
   subtitle: 'AI Workspace',
   notes: 'Notes',
   mindmap: 'Mind Map',
   graph: 'Graph',
   aiWorkspace: 'AI workspace',
   aiWorkspaceUpgradePay: 'AI Workspace Upgrade Payment',
-  aiWorkspaceFeatureLocked: 'This is My Desktop 1.0. AI Workspace features will open in 2.0. Please stay tuned.',
+  aiWorkspaceFeatureLocked: 'AI Workspace features are available for free. Upgrade storage beyond 30 MB.',
   rootFolderName: 'My Notebook',
   aiWorkspacePersonalKb: 'Personal Knowledge Base',
   aiWorkspaceMagicSummary: 'Magic Summary Assistant',
@@ -187,8 +204,8 @@ const BASE_TRANSLATION = {
   hide: 'Hide',
   signOut: 'Sign out',
   notebookUsage: 'Notebook Usage',
-  notebookFreeSpace70: 'Free space 80MB',
-  storageLimitReached: 'Storage limit reached (80MB). You cannot save more data.',
+  notebookFreeSpace70: 'Free space 30MB',
+  storageLimitReached: 'Storage limit reached (30MB). You cannot save more data.',
   filterShowAllFiles: 'Show All Files',
   filterShowMarkedOnly: 'Show Marked Files Only',
   searchMatches: 'Matches',
@@ -261,15 +278,15 @@ const BASE_TRANSLATION = {
 const TRANSLATIONS = {
   'zh-CN': {
     ...BASE_TRANSLATION,
-    appTitle: '我的笔记本',
+    appTitle: 'athelenena',
     notes: '笔记',
     mindmap: '思维导图',
     graph: '图谱',
     aiWorkspace: 'AI 工作台',
     aiWorkspaceUpgradePay: 'AI工作台升级付费',
-    aiWorkspaceFeatureLocked: '此版本为My desktop 1.0版本，AI功能台功能会在2.0版本开放，敬请期待',
+    aiWorkspaceFeatureLocked: 'AI 工作台功能免费开放，空间超过30M需升级。',
     rootFolderName: '我的笔记本',
-    aiWorkspacePersonalKb: '个人知识库',
+    aiWorkspacePersonalKb: '知识库',
     aiWorkspaceMagicSummary: '魔法总结助手',
     aiWorkspaceCollab: '协同助手',
     handwriting: '手写',
@@ -349,8 +366,8 @@ const TRANSLATIONS = {
     hide: '隐藏',
     signOut: '退出登录',
     notebookUsage: '笔记空间使用',
-    notebookFreeSpace70: '免费使用空间80MB',
-    storageLimitReached: '已达到 80MB 空间上限，无法继续存储。',
+    notebookFreeSpace70: '免费使用空间30MB',
+    storageLimitReached: '已达到 30MB 空间上限，无法继续存储。',
     filterShowAllFiles: '显示全部文件',
     filterShowMarkedOnly: '仅显示已标记',
     searchMatches: '匹配结果',
@@ -421,13 +438,13 @@ const TRANSLATIONS = {
   },
   'zh-TW': {
     ...BASE_TRANSLATION,
-    appTitle: '我的筆記本',
+    appTitle: 'athelenena',
     notes: '筆記',
     mindmap: '思維導圖',
     graph: '圖譜',
     aiWorkspace: 'AI 工作台',
     aiWorkspaceUpgradePay: 'AI工作台升級付費',
-    aiWorkspaceFeatureLocked: '此版本為 My desktop 1.0 版本，AI功能台功能會在 2.0 版本開放，敬請期待',
+    aiWorkspaceFeatureLocked: 'AI 工作台功能免費開放，空間超過30M需升級。',
     rootFolderName: '我的筆記本',
     aiWorkspacePersonalKb: '個人知識庫',
     aiWorkspaceMagicSummary: '魔法總結助手',
@@ -499,8 +516,8 @@ const TRANSLATIONS = {
     hide: '隱藏',
     signOut: '登出',
     notebookUsage: '筆記空間使用',
-    notebookFreeSpace70: '免費使用空間80MB',
-    storageLimitReached: '已達到 80MB 空間上限，無法繼續儲存。',
+    notebookFreeSpace70: '免費使用空間30MB',
+    storageLimitReached: '已達到 30MB 空間上限，無法繼續儲存。',
     filterShowAllFiles: '顯示全部檔案',
     filterShowMarkedOnly: '僅顯示已標記',
     searchMatches: '匹配結果',
@@ -574,7 +591,7 @@ const TRANSLATIONS = {
   },
   fr: {
     ...BASE_TRANSLATION,
-    appTitle: 'Mon Bureau',
+    appTitle: 'athelenena',
     notes: 'Notes',
     mindmap: 'Carte mentale',
     graph: 'Graphe',
@@ -646,15 +663,15 @@ const TRANSLATIONS = {
     clearSelection: 'Effacer la sélection',
     close: 'Fermer',
     hide: 'Masquer',
-    notebookFreeSpace70: 'Espace gratuit 80MB',
-    storageLimitReached: 'Limite de stockage atteinte (80MB). Impossible d’enregistrer davantage.',
+    notebookFreeSpace70: 'Espace gratuit 30MB',
+    storageLimitReached: 'Limite de stockage atteinte (30MB). Impossible d’enregistrer davantage.',
     save: 'Enregistrer',
     cancel: 'Annuler',
     exportPdf: 'PDF'
   },
   ja: {
     ...BASE_TRANSLATION,
-    appTitle: 'マイデスクトップ',
+    appTitle: 'athelenena',
     notes: 'ノート',
     mindmap: 'マインドマップ',
     graph: 'グラフ',
@@ -726,8 +743,8 @@ const TRANSLATIONS = {
     clearSelection: '選択を解除',
     close: '閉じる',
     hide: '非表示',
-    notebookFreeSpace70: '無料利用枠 80MB',
-    storageLimitReached: '容量上限（80MB）に達したため、これ以上保存できません。',
+    notebookFreeSpace70: '無料利用枠 30MB',
+    storageLimitReached: '容量上限（30MB）に達したため、これ以上保存できません。',
     save: '保存',
     cancel: 'キャンセル',
     exportPdf: 'PDF'
@@ -749,15 +766,8 @@ interface AppProps {
   initialWorkspace?: Partial<WorkspaceState> | null;
   onWorkspaceChange?: (workspace: WorkspaceState) => void;
   userDisplayName?: string;
+  ownerId?: string;
   onSignOut?: () => void | Promise<void>;
-}
-
-interface SearchResultItem {
-  id: string;
-  noteId: string;
-  noteTitle: string;
-  field: 'title' | 'content';
-  snippet: string;
 }
 
 const DEFAULT_LANG: LangKey = 'zh-CN';
@@ -775,7 +785,7 @@ export const createDefaultWorkspace = (lang: LangKey = DEFAULT_LANG): WorkspaceS
         id: 'n1',
         parentId: 'f1',
         title: 'Welcome',
-        content: '<div>Welcome to MyDesktop AI.</div>',
+        content: '<div>Welcome to athelenena.</div>',
         tags: ['intro'],
         updatedAt: now,
         type: 'text',
@@ -799,7 +809,7 @@ const hydrateWorkspace = (workspace?: Partial<WorkspaceState> | null): Workspace
     notes: workspace?.notes?.length ? workspace.notes : seed.notes,
     tasks: workspace?.tasks ?? seed.tasks,
     activeNoteId: workspace?.activeNoteId ?? seed.activeNoteId,
-    viewMode: workspace?.viewMode ?? seed.viewMode,
+    viewMode: workspace?.viewMode === 'vault' ? 'settings' : workspace?.viewMode ?? seed.viewMode,
     lang: workspace?.lang ?? seed.lang,
   };
 };
@@ -862,8 +872,7 @@ const formatBytes = (bytes: number) => {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 };
 
-const FREE_STORAGE_LIMIT_BYTES = 80 * 1024 * 1024;
-const AI_WORKSPACE_PAID_STORAGE_KEY = 'ai_workspace_paid';
+// Storage is enforced by the authenticated server; old client-side AI paywall removed.
 const DEFAULT_PHOTO_MARK_COLOR = '#f59e0b';
 const PHOTO_MARK_COLORS = ['#f59e0b', '#ef4444', '#22c55e', '#38bdf8', '#a855f7', '#f472b6', '#ffffff', '#000000'];
 type PhotoDrawTool = 'pencil' | 'line' | 'arrow' | 'rect' | 'ellipse' | 'circle';
@@ -1063,7 +1072,7 @@ const LinkContextMenu = ({
             className="w-full text-left px-2 py-1 text-xs text-slate-300 hover:bg-slate-800 hover:text-white flex items-center gap-2"
             style={{ paddingLeft: `${24 + depth * 12}px` }}
           >
-            <FileText size={11} className="text-indigo-400" />
+            <FileKind path={folderTrail(folders,note.parentId).map(f=>f.name).join('/')+'/'+note.title} size={14} kind={note.type==='handwriting'?'手写':note.type==='mindmap'?'导图':''}/>
             <span className="truncate">{note.title || t.untitled}</span>
           </button>
         ))}
@@ -1108,6 +1117,10 @@ const TreeItem: React.FC<any> = ({
   onDragStart, onDragEnd, onDragOverNote, onDropOnNote, onDropOnFolder, onFolderDragStart, onFolderDragEnd, onFolderDragOver, onDropOnFolderItem, dropTarget, folderDropTarget, draggedFolderId, selectedNoteIds, onNoteRowClick, onContextMenu, deleteFolder, editingNoteId, editingNoteValue, setEditingNoteValue, startNoteEditing, saveNoteRename, t
 }) => {
   const folder = folderById.get(folderId);
+  const ancestors:string[]=[];
+  const seenPaths=new Set();
+  for(let f=folder;f&&!seenPaths.has(f.id);f=folderById.get(f.parentId)){seenPaths.add(f.id);ancestors.unshift(f.name);}
+  const pathPrefix=ancestors.join('/')+'/';
   const [isDragOver, setIsDragOver] = useState(false);
   
   if (!folder) return null;
@@ -1242,7 +1255,7 @@ const TreeItem: React.FC<any> = ({
                   : ''
               } ${selectedNoteIds?.has(note.id) ? 'bg-slate-800/60 text-slate-100' : activeNoteId === note.id ? 'bg-blue-600/20 text-blue-100 font-bold' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/20'}`}
             >
-              {note.type === 'text' ? <FileText size={12} /> : note.type === 'handwriting' ? <PenTool size={12} /> : <Share2 size={12} />}
+              {note.type === 'text' ? <FileKind path={pathPrefix+note.title} size={15} /> : note.type === 'handwriting' ? <PenTool size={12} /> : <Share2 size={12} />}
               {editingNoteId === note.id ? (
                 <input
                   value={editingNoteValue}
@@ -1276,7 +1289,7 @@ const TreeItem: React.FC<any> = ({
   );
 };
 
-const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisplayName, onSignOut }) => {
+const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisplayName, ownerId, onSignOut }) => {
   const seededWorkspace = useMemo(() => hydrateWorkspace(initialWorkspace), [initialWorkspace]);
 
   const [lang, setLang] = useState<LangKey>(seededWorkspace.lang);
@@ -1290,8 +1303,38 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
 
   const [activeNoteId, setActiveNoteId] = useState<string | null>(seededWorkspace.activeNoteId);
   const [viewMode, setViewMode] = useState<ViewMode>(seededWorkspace.viewMode);
+  const [aiWorkspaceModule, setAiWorkspaceModule] = useState<WorkspaceModule>('chat');
+  const [chatRequest,setChatRequest]=useState<ChatRequest|null>(null);
+  const chatActive=viewMode==='settings'&&aiWorkspaceModule==='chat';
+  const [workspaceLinkRevision, setWorkspaceLinkRevision] = useState(0);
+  const [assetFocus,setAssetFocus]=useState('');
+  const liveModels=useLiveModels(ownerId);
+  const [hubData,setHubData]=useState<HubData>(()=>loadHub(ownerId));
+  const updateHub=(data:HubData)=>{setHubData(data);storeHub(ownerId,data);};
+  const openWorkspace=(mode:WorkspaceModule)=>{setAssetFocus('');setAiWorkspaceModule(mode);setViewMode('settings');if(window.innerWidth<768)setSidebarOpen(false);};
+  const askAbout=(ids:string[],prompt='',text='')=>{setChatRequest({ids,prompt,text});openWorkspace('chat');};
+  const openAsset=(id:string)=>{setAssetFocus(id);setAiWorkspaceModule('assets');setWorkspaceLinkRevision(n=>n+1);setViewMode('settings');};
+
+  useEffect(() => {
+    const openWorkspaceLink = () => {
+      const hash = window.location.hash;
+      if(hash.startsWith('#project=')){openWorkspace('discover');setWorkspaceLinkRevision(n=>n+1);return;}
+      if (!/^#md(clip|agent|import|asset)=/.test(hash)) return;
+      setAiWorkspaceModule(hash.startsWith('#mdclip=') ? 'knowledge' : 'assets');
+      if(hash.startsWith('#mdasset=')){try{setAssetFocus(decodeURIComponent(hash.slice(9)))}catch{setAssetFocus('')}}else setAssetFocus('');
+      setWorkspaceLinkRevision(n => n + 1);
+      setViewMode('settings');
+      if (window.innerWidth < 768) setSidebarOpen(false);
+    };
+    openWorkspaceLink();
+    window.addEventListener('hashchange', openWorkspaceLink);
+    return () => window.removeEventListener('hashchange', openWorkspaceLink);
+  }, []);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(()=>window.innerWidth>=768);
+  const [chatShelf,setChatShelf]=useState<HTMLDivElement|null>(null);
+  const [threadName,setThreadName]=useState('');
+  const finishSidebarAction=()=>{if(window.innerWidth<768)setSidebarOpen(false);};
   const lastMobileRef = useRef<boolean>(window.innerWidth < 768);
   const [isPenMode, setIsPenMode] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -1306,7 +1349,21 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const [langOpen, setLangOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
+  const [formatVisible,setFormatVisible]=useState(false);
+  const [contextPanel,setContextPanel]=useState<HTMLDivElement|null>(null);
+  const dock=sidebarOpen&&!isMobile?contextPanel:null;
+  const destination:Destination=viewMode==='settings'?aiWorkspaceModule:viewMode==='graph'?'graph':viewMode==='timeline'?'timeline':'knowledge';
+  const inLibrary=destination==='knowledge';
+  const [chatPanel,setChatPanel]=useState<{pane:'files'|'threads'}|null>(null);
+  const [discoverPanel,setDiscoverPanel]=useState<{section:string}|null>(null);
+  const openFind=(q='')=>{setSearchKeyword(q);setSearchOpen(true);setLangOpen(false)};
+  useEffect(()=>{
+    const key=(e:KeyboardEvent)=>{
+      if(!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='k'||e.altKey||e.isComposing||document.querySelector('dialog[open]'))return;
+      e.preventDefault();openFind();
+    };
+    window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
+  },[]);
   const [mindMapSelectedId, setMindMapSelectedId] = useState<string | null>(null);
   const [mindMapLinkMode, setMindMapLinkMode] = useState(false);
   const [editingMindMapBlockId, setEditingMindMapBlockId] = useState<string | null>(null);
@@ -1339,14 +1396,27 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const [cameraZoom, setCameraZoom] = useState(1);
   const [isRecordingMemo, setIsRecordingMemo] = useState(false);
   const [isRecordingMemoProcessing, setIsRecordingMemoProcessing] = useState(false);
-  const [aiWorkspaceUnlocked, setAiWorkspaceUnlocked] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(AI_WORKSPACE_PAID_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  
+  const [storageStatus,setStorageStatus] = useState<StorageStatus|null>(null);
+  const [storageStatusError,setStorageStatusError] = useState('');
+  const [storageUpgradeOpen,setStorageUpgradeOpen] = useState(false);
+  const [storageStatusLoading,setStorageStatusLoading] = useState(false);
+  const refreshStorageStatus = async () => {
+    setStorageStatusLoading(true);
+    try { setStorageStatus(await apiGet<StorageStatus>('/api/billing/status',true));setStorageStatusError(''); }
+    catch(e){setStorageStatusError(e instanceof Error?e.message:String(e));}
+    finally{setStorageStatusLoading(false);}
+  };
+  useEffect(()=>{
+    void refreshStorageStatus();
+    const refresh=()=>void refreshStorageStatus();
+    const quota=()=>{setStorageUpgradeOpen(true);void refreshStorageStatus();};
+    window.addEventListener('focus',refresh);window.addEventListener('athelenena-storage-changed',refresh);window.addEventListener('athelenena-storage-quota',quota);
+    return()=>{window.removeEventListener('focus',refresh);window.removeEventListener('athelenena-storage-changed',refresh);window.removeEventListener('athelenena-storage-quota',quota);};
+  },[]);
+  const otherStorageBytes=(storageStatus?.archive_bytes||0)+(storageStatus?.agent_bytes||0);
+  const storageCapacity=storageStatus?.limit_bytes||FREE_STORAGE_BYTES;
+  const workspaceCapacity=Math.max(0,storageCapacity-otherStorageBytes);
+
   const [blockPortals, setBlockPortals] = useState<React.ReactNode[]>([]);
 
   const editorRef = useRef<HTMLDivElement>(null);
@@ -1359,7 +1429,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const handwritingRef = useRef<HandwritingCanvasRef>(null);
   const mindMapRef = useRef<MindMapCanvasRef>(null);
   const formulaInkRef = useRef<HandwritingCanvasRef>(null);
-  const searchRef = useRef<HTMLDivElement>(null);
+
   const savedSelectionRef = useRef<Range | null>(null);
   const formulaMathfieldRef = useRef<HTMLElement | null>(null);
   const formulaEditingTargetRef = useRef<HTMLElement | null>(null);
@@ -1382,7 +1452,6 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     onMove: ((event: MouseEvent) => void) | null;
     onUp: (() => void) | null;
   } | null>(null);
-  const stripeCheckoutUrl = (import.meta.env.VITE_STRIPE_CHECKOUT_URL as string | undefined)?.trim() || '/api/billing/stripe/checkout';
 
   const estimateWorkspaceSizeWithCache = (
     targetNotes: Note[],
@@ -1498,124 +1567,10 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     () => estimateWorkspaceSizeWithCache(notes, folders, notebooks, tasks),
     [notes, folders, notebooks, tasks]
   );
-  const notebookUsage = useMemo(() => formatBytes(workspaceUsageBytes), [workspaceUsageBytes]);
+  const totalStorageBytes = workspaceUsageBytes + otherStorageBytes;
+  const notebookUsage = formatBytes(totalStorageBytes);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const isPaymentSuccess =
-      params.get('payment') === 'success' ||
-      params.get('paid') === '1' ||
-      params.get('stripe') === 'success';
-
-    if (!isPaymentSuccess) return;
-
-    setAiWorkspaceUnlocked(true);
-    try {
-      window.localStorage.setItem(AI_WORKSPACE_PAID_STORAGE_KEY, '1');
-    } catch {
-      // Ignore storage write errors and keep in-memory unlock state.
-    }
-
-    params.delete('payment');
-    params.delete('paid');
-    params.delete('stripe');
-    const nextQuery = params.toString();
-    const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
-    window.history.replaceState({}, '', nextUrl);
-  }, []);
-
-  const handleAiWorkspaceUpgrade = () => {
-    window.location.href = stripeCheckoutUrl;
-  };
-
-  const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-  const getPlainTextFromHtml = (html: string) => {
-    const div = document.createElement('div');
-    div.innerHTML = html;
-    return (div.textContent || div.innerText || '').replace(/\s+/g, ' ').trim();
-  };
-
-  const buildSnippet = (source: string, query: string) => {
-    const normalizedSource = source.replace(/\s+/g, ' ').trim();
-    const index = normalizedSource.toLowerCase().indexOf(query.toLowerCase());
-    if (index < 0) return normalizedSource.slice(0, 90);
-    const start = Math.max(0, index - 26);
-    const end = Math.min(normalizedSource.length, index + query.length + 36);
-    const prefix = start > 0 ? '...' : '';
-    const suffix = end < normalizedSource.length ? '...' : '';
-    return `${prefix}${normalizedSource.slice(start, end)}${suffix}`;
-  };
-
-  const highlightKeyword = (text: string, keyword: string) => {
-    if (!keyword.trim()) return text;
-    const lowerKeyword = keyword.toLowerCase();
-    const regex = new RegExp(`(${escapeRegExp(keyword)})`, 'ig');
-    return text.split(regex).map((part, idx) => (
-      part.toLowerCase() === lowerKeyword ? <span key={`${part}-${idx}`} className="text-red-400 font-bold">{part}</span> : <React.Fragment key={`${part}-${idx}`}>{part}</React.Fragment>
-    ));
-  };
-
-  const searchNotes = (rawKeyword: string) => {
-    const keyword = rawKeyword.trim();
-    if (!keyword) {
-      return [];
-    }
-
-    const nextResults: SearchResultItem[] = [];
-    notes.forEach((note) => {
-      const normalizedTitle = (note.title || '').trim();
-      const titleMatch = normalizedTitle.toLowerCase().includes(keyword.toLowerCase());
-      if (titleMatch) {
-        nextResults.push({
-          id: `${note.id}-title`,
-          noteId: note.id,
-          noteTitle: normalizedTitle || t.untitled,
-          field: 'title',
-          snippet: normalizedTitle || t.untitled,
-        });
-      }
-
-      const contentPieces: string[] = [];
-      if (note.content) contentPieces.push(getPlainTextFromHtml(note.content));
-      if (note.mindMapData?.nodes?.length) contentPieces.push(note.mindMapData.nodes.map(n => n.text || '').join(' '));
-      if (note.blocks?.length) {
-        note.blocks.forEach((block) => {
-          if (block.type === 'mindmap' && block.data?.nodes?.length) {
-            contentPieces.push(block.data.nodes.map((n: any) => n.text || '').join(' '));
-          }
-        });
-      }
-      const mergedContent = contentPieces.join(' ').replace(/\s+/g, ' ').trim();
-      if (mergedContent.toLowerCase().includes(keyword.toLowerCase())) {
-        nextResults.push({
-          id: `${note.id}-content`,
-          noteId: note.id,
-          noteTitle: normalizedTitle || t.untitled,
-          field: 'content',
-          snippet: buildSnippet(mergedContent, keyword),
-        });
-      }
-    });
-
-    return nextResults;
-  };
-
-  useEffect(() => {
-    if (!searchOpen) return;
-    setSearchResults(searchNotes(searchKeyword));
-  }, [searchKeyword, notes, searchOpen, t.untitled]);
-
-  useEffect(() => {
-    if (!searchOpen) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-        setSearchOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [searchOpen]);
+  const handleStorageUpgrade = () => {setStorageUpgradeOpen(true);void refreshStorageStatus();};
 
   useEffect(() => {
     if (!onWorkspaceChange) return;
@@ -1668,14 +1623,14 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     };
   }, [cameraStream]);
 
+  // The contentEditable node is unmounted by other workspace views. Rehydrate on return,
+  // even when the active note ID has not changed, without overwriting live edits on input.
   useEffect(() => {
-    if (editorRef.current && activeNote) {
-       if (Math.abs(editorRef.current.innerHTML.length - activeNote.content.length) > 10 || editorRef.current.innerHTML === '') {
-          editorRef.current.innerHTML = activeNote.content;
-       }
+    if (viewMode === 'notes' && editorRef.current && activeNote?.type === 'text') {
+       editorRef.current.innerHTML = activeNote.content || '';
        hydrateAudioWidgetsInEditor();
     }
-  }, [activeNoteId]); 
+  }, [activeNoteId, viewMode, activeNote?.type]);
 
   useEffect(() => {
     setIsPenMode(false);
@@ -1710,7 +1665,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const now = Date.now();
     if (now - storageLimitNotifyAtRef.current < 1200) return;
     storageLimitNotifyAtRef.current = now;
-    alert(t.storageLimitReached);
+    setStorageUpgradeOpen(true);
   };
 
   const canStoreWorkspace = (
@@ -1724,7 +1679,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
       nextNotes === notes && nextFolders === folders && nextNotebooks === notebooks && nextTasks === tasks
         ? workspaceUsageBytes
         : estimateWorkspaceSizeWithCache(nextNotes, nextFolders, nextNotebooks, nextTasks);
-    if (nextBytes <= FREE_STORAGE_LIMIT_BYTES) return true;
+    if (nextBytes <= workspaceCapacity || nextBytes <= workspaceUsageBytes) return true;
     if (notify) notifyStorageLimit();
     return false;
   };
@@ -1733,19 +1688,19 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const currentSize = estimateNoteSize(note);
     const nextSize = estimateNoteSize({ ...note, ...patch });
     const nextBytes = workspaceUsageBytes - currentSize + nextSize;
-    if (nextBytes <= FREE_STORAGE_LIMIT_BYTES) return true;
-    if (workspaceUsageBytes > FREE_STORAGE_LIMIT_BYTES && nextSize <= currentSize) return true;
+    if (nextBytes <= workspaceCapacity) return true;
+    if (workspaceUsageBytes > workspaceCapacity && nextSize <= currentSize) return true;
     if (notify) notifyStorageLimit();
     return false;
   };
 
   useEffect(() => {
-    const isOverLimit = workspaceUsageBytes > FREE_STORAGE_LIMIT_BYTES;
+    const isOverLimit = workspaceUsageBytes > workspaceCapacity;
     if (isOverLimit && !wasStorageOverLimitRef.current) {
       notifyStorageLimit();
     }
     wasStorageOverLimitRef.current = isOverLimit;
-  }, [workspaceUsageBytes, t.storageLimitReached]);
+  }, [workspaceUsageBytes, workspaceCapacity]);
 
   const updateNote = (id: string, updates: Partial<Note>, options?: { skipStorageCheck?: boolean }) => {
     setNotes((prev) => {
@@ -1761,11 +1716,72 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     });
   };
 
+  // Knowledge shelves use the same notebook/folder hierarchy, not a duplicate database.
+  const createKnowledgeNotebook = (name:string):string|null => {
+    const title=name.trim().slice(0,100);if(!title)return null;
+    const id='nb'+crypto.randomUUID();
+    const next=[...notebooks,{id,name:buildUniqueName(title,notebooks.map(n=>n.name),title),createdAt:Date.now()}];
+    if(!canStoreWorkspace(notes,folders,next,tasks))return null;
+    setNotebooks(next);return id;
+  };
+  const createKnowledgeCategory = (notebookId:string, parentId:string|null, name:string):string|null => {
+    const title=name.trim().slice(0,100);
+    if(!title||!notebooks.some(n=>n.id===notebookId)||(parentId&&!folders.some(f=>f.id===parentId&&f.notebookId===notebookId))) return null;
+    const id='f'+crypto.randomUUID();
+    const siblings=folders.filter(f=>f.notebookId===notebookId&&f.parentId===parentId).map(f=>f.name);
+    const next=[...folders,{id,notebookId,parentId,name:buildUniqueName(title,siblings,title),color:FOLDER_COLORS[folders.length%FOLDER_COLORS.length]}];
+    if(!canStoreWorkspace(notes,next,notebooks,tasks)) return null;
+    setFolders(next);setExpandedFolders(prev=>new Set([...prev,...(parentId?[parentId]:[]),id]));return id;
+  };
+  const updateKnowledgeMeta = (id:string, patch:{parentId?:string;tags?:string[]}):boolean => {
+    const note=notes.find(n=>n.id===id);if(!note)return false;
+    if(patch.parentId&&!folders.some(f=>f.id===patch.parentId))return false;
+    const parentId=patch.parentId||note.parentId;
+    const tags=patch.tags?Array.from(new Set(patch.tags.map(t=>t.trim().slice(0,60)).filter(Boolean))).slice(0,30):note.tags;
+    const title=parentId===note.parentId?note.title:buildUniqueName(note.title,notes.filter(n=>n.id!==id&&n.parentId===parentId).map(n=>n.title),t.newNote);
+    const next=notes.map(n=>n.id===id?{...n,parentId,tags,title,updatedAt:Date.now()}:n);
+    if(!canStoreWorkspace(next))return false;
+    setNotes(next);setExpandedFolders(prev=>new Set([...prev,parentId]));return true;
+  };
+
+  const storeCapture=(draft:{title:string;body:string;folderId:string;source_url:string}) => {
+                  if (!folders.some(f => f.id === draft.folderId)) return false;
+                  const id = crypto.randomUUID();
+                  const note: Note = { id, parentId: draft.folderId, title: uniqueProjectTitle(draft.title.trim().slice(0,200)||t.newNote, notes.filter(n => n.parentId === draft.folderId).map(n => n.title)), content: '<div>'+escapeHtml(draft.body).replace(/\n/g,'<br />')+'</div>'+(draft.source_url ? '<div>Source: '+escapeHtml(draft.source_url)+'</div>' : ''), tags: [], updatedAt: Date.now(), type: 'text', blocks: [] };
+                  const nextNotes = [note, ...notes];
+                  if (!canStoreWorkspace(nextNotes)) return false;
+                  setNotes(nextNotes); setExpandedFolders(prev => new Set([...prev, draft.folderId]));
+                  setActiveNoteId(id); return id;
+                };
+
+  const createRepo=(bookId:string,raw:string)=>{
+    const name=raw.trim();
+    if(!name||!notebooks.some(b=>b.id===bookId)||folders.some(f=>f.notebookId===bookId&&!f.parentId&&f.name.toLocaleLowerCase()===name.toLocaleLowerCase()))return '';
+    const batch=templateFolders(bookId,name,null,()=>crypto.randomUUID()),next=[...folders,...batch];
+    if(!canStoreWorkspace(notes,next))return '';
+    setFolders(next);setExpandedFolders(prev=>new Set([...prev,batch[0].id]));return batch[0].id;
+  };
+  const importProject=(batch:{id:string;notes:Note[];folders:FolderType[]},commit:boolean)=>{
+    const first=batch.folders[0];
+    if(!notebooks.some(n=>n.id===first.notebookId)||folders.some(f=>!f.parentId&&f.notebookId===first.notebookId&&f.name.trim().toLowerCase()===first.name.trim().toLowerCase()))throw Error('该书柜中已有同名项目，请修改名称。');
+    const nextNotes=[...batch.notes,...notes],nextFolders=[...folders,...batch.folders];
+    if(!canStoreWorkspace(nextNotes,nextFolders,notebooks,tasks,false))throw Error('空间不足，未写入文件。请先释放空间。');
+    if(commit){setFolders(nextFolders);setNotes(nextNotes);setExpandedFolders(prev=>new Set([...prev,batch.id]));}
+  };
+  const syncMessage=useFileSync({notes,folders,notebooks,apply:(next,dirs)=>{
+    if(!canStoreWorkspace(next,dirs,notebooks,tasks,false))return false;
+    setFolders(dirs);setNotes(next);return true;
+  },open:id=>{setActiveNoteId(id);setViewMode('notes');}});
   // Task Handlers
   const handleAddTask = (task: ProjectTask) => {
     const nextTasks = [...tasks, task];
     if (!canStoreWorkspace(notes, folders, notebooks, nextTasks)) return;
     setTasks(nextTasks);
+  };
+  const handleImportTasks = (generated: ProjectTask[]) => {
+    const nextTasks = [...tasks, ...generated];
+    if (!canStoreWorkspace(notes, folders, notebooks, nextTasks)) return false;
+    setTasks(nextTasks); return true;
   };
   const handleUpdateTask = (updatedTask: ProjectTask) => {
     const nextTasks = tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
@@ -1851,7 +1867,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         return null;
     }).filter(Boolean);
     setBlockPortals(portals);
-  }, [activeNote?.blocks, activeNoteId, editingMindMapBlockId, t.deleteBlock, t.mindMapBadge]); 
+  }, [activeNote?.blocks, activeNoteId, viewMode, editingMindMapBlockId, t.deleteBlock, t.mindMapBadge]); 
 
   const applyLocalStyle = (type: 'font' | 'size' | 'color', val: string) => {
     document.execCommand('styleWithCSS', false, 'true');
@@ -2577,28 +2593,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     photoWidget.setAttribute('data-photo-ocr-running', '1');
     if (badge) badge.textContent = t.photoOcrRunning;
     try {
-      const { text, confidence } = await tesseractService.recognizeWithConfidence(src, lang);
-      let finalText = text || '';
-      let finalConfidence = confidence;
-
-      const denseLen = finalText.replace(/\s+/g, '').length;
-      const lowConfidence = !Number.isFinite(finalConfidence) || finalConfidence < 66;
-      const lowSignal = denseLen < 4;
-      if (!finalText.trim() || lowConfidence || lowSignal) {
-        try {
-          const aiText = (await geminiService.ocrHandwriting(src)).trim();
-          if (aiText) {
-            finalText = aiText;
-            const aiDenseLen = aiText.replace(/\s+/g, '').length;
-            const aiConfidenceFloor = aiDenseLen >= 20 ? 94 : aiDenseLen >= 10 ? 90 : 86;
-            finalConfidence = Math.max(aiConfidenceFloor, Number.isFinite(finalConfidence) ? finalConfidence : 0);
-          }
-        } catch (fallbackError) {
-          console.warn('Photo OCR AI fallback unavailable', fallbackError);
-        }
-      }
-
-      syncPhotoWidgetOcr(photoWidget, finalText, finalConfidence);
+      const result = await recognizeImage(src, lang);
+      syncPhotoWidgetOcr(photoWidget, result.text, result.confidence);
       handleInput();
     } catch (error) {
       console.error('Photo OCR failed', error);
@@ -2809,8 +2805,40 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
      }
   };
 
+  const handlePdfWidgetExtract = async (button: HTMLButtonElement) => {
+    const widget = button.closest('.media-item');
+    const url = widget?.querySelector('.file-chip')?.getAttribute('data-url') || '';
+    if (!url.startsWith('blob:')) { window.alert(lang.startsWith('zh') ? '请重新添加本地 PDF 后识别。' : 'Reattach the local PDF before extracting.'); return; }
+    if (!window.confirm(lang.startsWith('zh') ? '将此 PDF 发送到配置的 AI 服务进行提取？原附件不变，识别文本会添加到当前笔记中供核对。' : 'Send this PDF to the configured AI service? The attachment stays unchanged and the extracted text is added for review.')) return;
+    button.disabled = true;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw Error('Reattach the PDF before extracting');
+      const blob = await response.blob();
+      if (!blob.size || blob.size > 8000000) throw Error('PDF must be 8 MB or smaller');
+      const data = await new Promise<string>((resolve,reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(Error('Could not read PDF'));
+        reader.readAsDataURL(new Blob([blob],{type:'application/pdf'}));
+      });
+      const result = await geminiService.extractDocument(data);
+      // Do not insert a late result into a different note or deleted attachment.
+      if (!widget || !editorRef.current?.contains(widget)) return;
+      if (!result.trim()) throw Error('No text extracted');
+      const paragraph = document.createElement('div');
+      paragraph.textContent = result;
+      paragraph.style.whiteSpace='pre-wrap';
+      widget.insertAdjacentElement('afterend',paragraph);
+      handleInput();
+    } catch (error) { window.alert(error instanceof Error ? error.message : String(error)); }
+    finally { button.disabled = false; }
+  };
+
   const handleEditorClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
+    const pdfExtract = target.closest<HTMLButtonElement>('button[data-media-action="extract-pdf"]');
+    if (pdfExtract) { e.preventDefault(); e.stopPropagation(); void handlePdfWidgetExtract(pdfExtract); return; }
 
     const deleteButton = target.closest('[data-media-action="delete"]') as HTMLElement | null;
     if (deleteButton) {
@@ -3087,14 +3115,16 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !activeNote) return;
-    if (workspaceUsageBytes >= FREE_STORAGE_LIMIT_BYTES) {
+    if (workspaceUsageBytes >= workspaceCapacity) {
       notifyStorageLimit();
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
     const url = URL.createObjectURL(file);
     const safeName = escapeHtml(file.name);
-    const html = `&nbsp;<span class="media-item relative inline-flex items-center mr-2 my-1" contenteditable="false"><span class="file-chip inline-flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg cursor-pointer select-none" data-url="${url}" data-name="${safeName}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-400"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg><span class="text-xs font-medium text-slate-200">${safeName}</span></span><button type="button" data-media-action="delete" class="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full border border-red-500/50 bg-red-500/20 text-red-300 hover:bg-red-500/35 text-[12px] leading-none">×</button></span>&nbsp;`;
+    const pdfAction = /\.pdf$/i.test(file.name) || file.type === 'application/pdf'
+      ? '<button type="button" data-media-action="extract-pdf" class="ml-1 px-2 py-1 rounded border border-slate-700 text-xs text-cyan-300">'+(lang.startsWith('zh')?'提取文字':'Extract text')+'</button>' : '';
+    const html = `&nbsp;<span class="media-item relative inline-flex items-center mr-2 my-1" contenteditable="false"><span class="file-chip inline-flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg cursor-pointer select-none" data-url="${url}" data-name="${safeName}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-400"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg><span class="text-xs font-medium text-slate-200">${safeName}</span></span>${pdfAction}<button type="button" data-media-action="delete" class="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full border border-red-500/50 bg-red-500/20 text-red-300 hover:bg-red-500/35 text-[12px] leading-none">×</button></span>&nbsp;`;
     if (editorRef.current) {
         document.execCommand('insertHTML', false, html);
         handleInput();
@@ -3106,7 +3136,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const file = e.target.files?.[0];
     if (!file || !activeNote) return;
     const estimatedAdded = Math.ceil(file.size * 1.4);
-    if (workspaceUsageBytes + estimatedAdded > FREE_STORAGE_LIMIT_BYTES) {
+    if (workspaceUsageBytes + estimatedAdded > workspaceCapacity) {
       notifyStorageLimit();
       if(imageInputRef.current) imageInputRef.current.value = '';
       return;
@@ -3192,7 +3222,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const file = e.target.files?.[0];
     if (!file || !activeNote) return;
     const estimatedAdded = Math.ceil(file.size * 1.4);
-    if (workspaceUsageBytes + estimatedAdded > FREE_STORAGE_LIMIT_BYTES) {
+    if (workspaceUsageBytes + estimatedAdded > workspaceCapacity) {
       notifyStorageLimit();
       if (cameraInputRef.current) cameraInputRef.current.value = '';
       return;
@@ -3405,7 +3435,7 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     const file = e.target.files?.[0];
     if (!file || !activeNote) return;
     const estimatedAdded = Math.ceil(file.size * 1.4);
-    if (workspaceUsageBytes + estimatedAdded > FREE_STORAGE_LIMIT_BYTES) {
+    if (workspaceUsageBytes + estimatedAdded > workspaceCapacity) {
       notifyStorageLimit();
       if (audioInputRef.current) audioInputRef.current.value = '';
       return;
@@ -3675,6 +3705,15 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
       } finally {
         setIsProcessing(false);
       }
+  };
+
+  const handleRefineMarkdown = async () => {
+    if (!previewContent.trim() || previewType !== 'markdown') return;
+    if (!window.confirm(lang.startsWith('zh') ? '将当前 Markdown 预览发送到已配置的 AI 服务进行润色？原笔记不会被修改。' : 'Send this Markdown preview to the configured AI service? The original note will not change.')) return;
+    setIsProcessing(true);
+    try { setPreviewContent(await geminiService.refineMarkdown(previewContent)); }
+    catch (error) { window.alert(error instanceof Error ? error.message : String(error)); }
+    finally { setIsProcessing(false); }
   };
 
   const handleLatexClick = async () => {
@@ -4117,8 +4156,55 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
     t
   };
 
+  const openFile=(id:string)=>{
+    const n=notes.find(n=>n.id===id);
+    if(!n)return;
+    const path=folderTrail(folders,n.parentId).map(f=>f.id);
+    setExpandedFolders(prev=>new Set([...prev,...path]));setActiveNoteId(id);setViewMode('notes');finishSidebarAction();
+  };
+  const newText=(folderId?:string)=>{
+    const parent=folderId||activeNote?.parentId||folders[0]?.id;
+    if(!parent){openWorkspace('knowledge');return;}
+    setExpandedFolders(prev=>new Set([...prev,...folderTrail(folders,parent).map(f=>f.id)]));
+    sharedTreeProps.createNote(parent,'text');
+  };
+  const graph=()=>{setViewMode('graph');finishSidebarAction()};
+  const visit=(mode:Destination)=>{
+    if(mode==='graph'||mode==='timeline'){setViewMode(mode);finishSidebarAction();}
+    else openWorkspace(mode);
+  };
+  const chatView=(pane:'files'|'threads')=>{
+    openWorkspace('chat');setChatPanel({pane});setSidebarOpen(true);
+  };
+  const explore=(section:string)=>{setDiscoverPanel({section});openWorkspace('discover');};
+  const openCreativeNote=(kind:'mindmap'|'handwriting')=>{
+    const existing=notes.find(n=>n.type===kind);
+    if(existing){openFile(existing.id);return;}
+    const folderId=activeNote?.parentId||folders[0]?.id;
+    if(!folderId){openWorkspace('knowledge');return;}
+    setViewMode('notes');
+    sharedTreeProps.createNote(folderId,kind);
+    finishSidebarAction();
+  };
+  const actions=[
+    {group:'AI 对话',title:'新建对话',keywords:'模型 提问 协作 对比 AI chat',go:()=>askAbout([]),quick:2},
+    {group:'AI 对话',title:'引用文件',keywords:'附件 选择资料 分析',go:()=>chatView('files')},
+    {group:'AI 对话',title:'对话记录',keywords:'会话 历史',go:()=>chatView('threads')},
+    {group:'知识库',title:'新建笔记',keywords:'note 写作',go:()=>newText(),quick:1},
+    {group:'知识库',title:'笔记与文件',keywords:'资料库 文件夹 书柜 分类 标签 上传 收集 剪藏 knowledge',go:()=>openWorkspace('knowledge')},
+    {group:'知识库',title:'关系图',keywords:'图谱 双向链接 反向链接 graph',go:graph},
+    {group:'知识库',title:'思维导图',keywords:'创作工具 脑图 mindmap',go:()=>openCreativeNote('mindmap')},
+    {group:'知识库',title:'手写',keywords:'创作工具 书写 手写板 handwriting',go:()=>openCreativeNote('handwriting')},
+    {group:'知识库',title:'压缩归档',keywords:'archive 文件 上传 下载',go:()=>openWorkspace('archives')},
+    {group:'我的项目',title:'项目文件',keywords:'仓库 项目 发布 新建 公开 私有 代码 Skill 上传 projects',go:()=>openWorkspace('projects'),quick:3},
+    {group:'我的项目',title:'Bot / Agent',keywords:'机器人 助手 智能体 引用 配置 导入',go:()=>openWorkspace('assets')},
+    {group:'我的项目',title:'任务进度',keywords:'时间线 时间轴 待办 timeline',go:()=>visit('timeline')},
+    ...discoveryGroups.flatMap(g=>g.items.map(([id,title]:string[])=>({group:'发现',title,keywords:g.label+' 作者 公开 社区 discover',go:()=>explore(id)}))),
+    {group:'设置',title:'模型与额度',keywords:'连接 模型 API 会员 models',go:()=>openWorkspace('models')},
+    {group:'设置',title:'存储与升级',keywords:'空间 容量 付费 30M',go:handleStorageUpgrade}
+  ];
   return (
-    <div className="flex h-[100dvh] bg-[#020617] text-slate-200 overflow-hidden font-sans">
+    <div className="ath-app simple-workspace flex h-[100dvh] athelenena-galaxy text-slate-200 overflow-hidden font-sans">
       <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} accept="*" />
       <input type="file" ref={imageInputRef} className="hidden" onChange={handleImageUpload} accept="image/*" />
       <input type="file" ref={audioInputRef} className="hidden" onChange={handleAudioUpload} accept="audio/*" />
@@ -4415,86 +4501,25 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
         </div>
       )}
 
-      <div className="no-print">
-        {isMobile && sidebarOpen && (
-          <button
-            type="button"
-            aria-label="Close menu"
-            onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 z-[140] bg-slate-950/60 backdrop-blur-[1px]"
-          />
-        )}
-        {/* Fixed z-index and removed backdrop for solid mobile sidebar behavior */}
-        {!sidebarOpen && <button onClick={() => setSidebarOpen(true)} className="fixed top-4 left-4 z-[170] p-2 bg-slate-800 rounded-md shadow-lg border border-slate-700 hover:bg-slate-700 transition-all"><Menu size={20} /></button>}
-        
-        {/* Adaptive Sidebar: Fixed Full width on mobile when open, Relative on Desktop */}
-        <aside className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} fixed md:relative md:translate-x-0 z-[150] h-full w-[86vw] max-w-[340px] md:w-80 transition-transform duration-300 border-r border-slate-900 bg-slate-950 flex flex-col overflow-hidden`}>
-          <div className="p-4 flex items-center justify-between border-b border-slate-900">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-tr from-fuchsia-600 to-rose-500 rounded-xl flex items-center justify-center font-bold text-white shadow-lg text-xl">M</div>
-              <div><h1 className="font-extrabold text-lg tracking-tight leading-none">MyDesktop</h1><span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{t.subtitle}</span></div>
-            </div>
-            <button onClick={() => setSidebarOpen(false)} className="p-1.5 text-slate-500 hover:text-white"><X size={20} /></button>
+      {searchOpen&&<QuickFind notes={notes} folders={folders} notebooks={notebooks} initial={searchKeyword} open={openFile} commands={actions} close={()=>setSearchOpen(false)}/>}
+      {syncMessage&&<div role="status" className="ath-file-notice">{syncMessage}</div>}
+      <Sidebar rail={<WorkspaceDrawer compact zh={lang.startsWith('zh')} active={destination} onSelect={openWorkspace}/>}
+        open={sidebarOpen} mobile={isMobile} toggle={setSidebarOpen} newChat={()=>askAbout([])}
+        zh={lang.startsWith('zh')} running={isProcessing||isRecordingMemoProcessing||formulaConverting}>
+          <div className="flex-1 overflow-y-auto px-3 py-3 custom-scrollbar ath-sidebar-scroll">
+            <WorkspaceDrawer zh={lang.startsWith('zh')} active={destination} onSelect={mode=>openWorkspace(mode)}/>
+            <div ref={setContextPanel} className="simple-context"/>
+            {inLibrary&&<SlidingDrawer title={lang.startsWith('zh')?'创作工具':'Writing tools'} storeKey="ath-creative-tools" kind="desktop" defaultOpen={false} zh={lang.startsWith('zh')}>
+          <div className="ath-drawer-nav">
+            <button onClick={()=>openCreativeNote('mindmap')} className="ath-drawer-item" data-active={isMindMapActive}><Share2 size={16}/><span>{t.mindmap}</span></button>
+            <button onClick={()=>openCreativeNote('handwriting')} className="ath-drawer-item" data-active={isHandwritingActive}><PenTool size={16}/><span>{t.handwriting}</span></button>
           </div>
-          <div className="px-3 py-3 grid grid-cols-4 gap-2 border-b border-slate-900 bg-slate-900/20">
-            <button
-              onClick={() => {
-                const target = notes.find((n) => n.type === 'text');
-                if (target) {
-                  setActiveNoteId(target.id);
-                  setViewMode('notes');
-                  if (window.innerWidth < 768) setSidebarOpen(false);
-                  return;
-                }
-                setViewMode('notes');
-                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'text');
-              }}
-              onDoubleClick={() => { sharedTreeProps.createNote(folders[0]?.id || 'f1', 'text'); if(window.innerWidth < 768) setSidebarOpen(false); }}
-              title="Double click to create text note"
-              className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all ${isTextNoteActive ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/20' : 'text-slate-500 hover:bg-slate-800/50'}`}
-            >
-              <FileText size={18} />
-              <span className="text-[9px] font-bold">{t.notes}</span>
-            </button>
-            <button
-              onClick={() => {
-                const target = notes.find((n) => n.type === 'mindmap');
-                if (target) {
-                  setActiveNoteId(target.id);
-                  setViewMode('notes');
-                  if (window.innerWidth < 768) setSidebarOpen(false);
-                  return;
-                }
-                setViewMode('notes');
-                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'mindmap');
-              }}
-              className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all ${isMindMapActive ? 'bg-purple-600/20 text-purple-400 border border-purple-500/20' : 'text-slate-500 hover:bg-slate-800/50'}`}
-            >
-              <Share2 size={18} />
-              <span className="text-[9px] font-bold">{t.mindmap}</span>
-            </button>
-            <button
-              onClick={() => {
-                const target = notes.find((n) => n.type === 'handwriting');
-                if (target) {
-                  setActiveNoteId(target.id);
-                  setViewMode('notes');
-                  if (window.innerWidth < 768) setSidebarOpen(false);
-                  return;
-                }
-                setViewMode('notes');
-                sharedTreeProps.createNote(folders[0]?.id || 'f1', 'handwriting');
-              }}
-              className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all ${isHandwritingActive ? 'bg-sky-600/20 text-sky-300 border border-sky-500/20' : 'text-slate-500 hover:bg-slate-800/50'}`}
-            >
-              <PenTool size={18} />
-              <span className="text-[9px] font-bold">{t.handwriting}</span>
-            </button>
-            <button onClick={() => { setViewMode('timeline'); if(window.innerWidth < 768) setSidebarOpen(false); }} className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all ${viewMode === 'timeline' ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/20' : 'text-slate-500 hover:bg-slate-800/50'}`}><Calendar size={18} /><span className="text-[9px] font-bold">{t.timeline}</span></button>
-          </div>
-          <div className="flex-1 overflow-y-auto px-2 py-4 custom-scrollbar">
+            </SlidingDrawer>}
+              {viewMode==='notes'&&<div className="ath-desktop-tree">
+              <button className="ath-drawer-item" onClick={()=>newText()}><Plus size={16}/>新建笔记</button>
             {selectedNoteIds.size > 0 && (
-              <div className="mx-2 mb-3 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-2 flex items-center justify-between">
+              <div className="mx-2 mb-3 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-2 flex items-center flex-wrap gap-1 justify-between">
+                <button className="shelf-from-notes" type="button" onClick={()=>askAbout(Array.from(selectedNoteIds,id=>'note:'+id))}><FilePlus size={13}/>{lang.startsWith('zh')?'用所选笔记新建对话':'Chat with selected notes'}</button>
                 <div className="text-[11px] text-slate-300 font-bold">{selectedNoteIds.size} {t.notes}</div>
                 <div className="flex items-center gap-2">
                   <button
@@ -4517,33 +4542,24 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
             {notebooks.map(nb => {
               const rootFolders = rootFoldersByNotebook.get(nb.id) || [];
               return (
-                <div key={nb.id} className="mb-6">
-                  <div className="flex items-center justify-between px-3 mb-2 group">
+                <div key={nb.id} className="ath-notebook mb-6">
+                  <div className="ath-notebook-title flex items-center justify-between px-3 mb-2 group">
                     <div className="flex items-center gap-2">
-                      <span className="text-slate-100 tracking-[0.12em] text-[10px] font-black">{nb.name}</span>
+                      <span className="text-slate-100 tracking-tight text-[13px] font-bold">{notebooks.length===1&&nb.name.toLowerCase()==='my desktop'?(lang.startsWith('zh')?'笔记分类':'Notebook folders'):nb.name}</span>
                     </div>
                     <button onClick={() => sharedTreeProps.createFolder(nb.id, null)} className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-500 hover:text-indigo-400"><FolderPlus size={12} /></button>
                   </div>
+
                   <div className="space-y-0.5">{rootFolders.map(folder => <TreeItem key={folder.id} folderId={folder.id} depth={0} notebookId={nb.id} {...sharedTreeProps} />)}</div>
                 </div>
               );
             })}
+              </div>}
+            <div ref={setChatShelf} hidden={!chatActive} className="ath-chat-shelf-host"/>
           </div>
-          <div className="border-t border-slate-900 p-3 bg-slate-950/90">
-            <button
-              onClick={() => { setViewMode('graph'); if(window.innerWidth < 768) setSidebarOpen(false); }}
-              className={`w-full mb-2 p-2 rounded-xl flex items-center justify-center gap-2 transition-all ${viewMode === 'graph' ? 'bg-purple-600/20 text-purple-400 border border-purple-500/20' : 'text-slate-500 hover:bg-slate-800/50 border border-slate-800/60'}`}
-            >
-              <Share2 size={14} />
-              <span className="text-[11px] font-bold">{t.graph}</span>
-            </button>
-            <button
-              onClick={() => { setViewMode('settings'); if(window.innerWidth < 768) setSidebarOpen(false); }}
-              className={`w-full mb-2 p-2 rounded-xl flex items-center justify-center gap-2 transition-all ${viewMode === 'settings' ? 'bg-cyan-600/20 text-cyan-300 border border-cyan-500/20' : 'text-slate-500 hover:bg-slate-800/50 border border-slate-800/60'}`}
-            >
-              <Settings2 size={14} />
-              <span className="text-[11px] font-bold">{t.aiWorkspace}</span>
-            </button>
+          <div className="ath-account border-t border-slate-900 p-3 bg-slate-950/90">
+            <button className="ath-drawer-item model-settings" data-active={viewMode==='settings'&&aiWorkspaceModule==='models'} onClick={()=>openWorkspace('models')}><Settings2 size={16}/>{lang.startsWith('zh')?'模型与额度':'Models & usage'}</button>
+            <ModelQuotaStrip live={liveModels} onOpen={()=>openWorkspace('models')}/>
             {onSignOut && (
               <div className="mb-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-2 py-2">
                 <div className="px-1 text-[10px] text-slate-500 flex items-center justify-between gap-2">
@@ -4558,86 +4574,35 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                 </div>
               </div>
             )}
-            <div className="text-[10px] text-slate-500 px-1 flex items-center justify-between">
-              <span>{t.notebookUsage}</span>
-              <span className="font-bold text-slate-400">{notebookUsage} / {t.notebookFreeSpace70}</span>
+            <div className="px-1 space-y-2">
+              <div className="text-[11px] text-slate-400 flex items-center justify-between"><span>{lang.startsWith('zh')?'存储空间':'Storage'}</span><span className="font-bold">{notebookUsage} / {storageStatus?.plan==='paid' ? (storageCapacity>=1e9?(storageCapacity/1e9).toFixed(1)+' GB':(storageCapacity/1e6).toFixed(0)+' MB') : '30 MB'}</span></div>
+              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div className="h-full rounded-full bg-indigo-400 transition-all" style={{width:Math.min(100,totalStorageBytes/Math.max(1,storageCapacity)*100)+'%'}}/></div>
+              <button type="button" onClick={handleStorageUpgrade} className="w-full rounded-lg border border-slate-700 py-2 px-2 text-xs text-indigo-200 hover:border-indigo-400 flex items-center justify-between"><span>{lang.startsWith('zh')?'空间超过30M':'Beyond 30 MB'}</span><span>{storageStatus?.plan==='paid'?(lang.startsWith('zh')?'管理订阅':'Manage'):(lang.startsWith('zh')?'付费升级':'Upgrade')}</span></button>
             </div>
           </div>
-        </aside>
-      </div>
+      </Sidebar>
 
-      <main className="flex-1 flex flex-col overflow-hidden relative w-full">
-        <header className="no-print h-14 border-b border-slate-900 flex items-center justify-between px-4 md:px-6 bg-slate-950/90 backdrop-blur-xl z-[45]">
-          <div className="flex-1"></div>
+      <main data-chat={chatActive} className="ath-main flex-1 flex flex-col overflow-hidden relative w-full">
+        <header className="ath-topbar no-print h-14 border-b border-slate-900 flex items-center justify-between px-4 md:px-6 bg-slate-950/90 backdrop-blur-xl z-[45]">
+          {isMobile&&<button aria-label="展开侧栏" className="ath-open-panel" aria-expanded={sidebarOpen} onClick={()=>setSidebarOpen(true)}><Menu size={20}/></button>}
+          <div className="flex-1 min-w-0 ath-breadcrumb"><span>{chatActive&&threadName?threadName:viewMode==='settings'?(workspaceItems(lang.startsWith('zh')).find(x=>x.mode===aiWorkspaceModule)?.label||t.aiWorkspace):viewMode==='timeline'?(lang.startsWith('zh')?'我的项目':'My projects'):viewMode==='graph'?(lang.startsWith('zh')?'知识库':'Knowledge'):(activeNote?.title||t.notes)}</span></div>
 
           <div className="flex items-center gap-2 pl-2 flex-shrink-0 bg-slate-950 shadow-[-10px_0_20px_#020617]">
-            <div ref={searchRef} className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchOpen((prev) => !prev);
-                  if (!searchOpen) setSearchResults(searchNotes(searchKeyword));
-                }}
-                className="p-2 rounded-xl text-slate-500 hover:bg-slate-800 hover:text-white transition-all flex items-center gap-1"
-                title="鎼滅储"
-              >
-                <Search size={18} />
-              </button>
-              {searchOpen && (
-                <div className="absolute top-full right-0 mt-2 w-[320px] max-w-[86vw] bg-slate-900 border border-slate-700 rounded-xl shadow-xl z-[210]">
-                  <div className="p-2 border-b border-slate-800">
-                    <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg border border-slate-800 bg-slate-950">
-                      <Search size={14} className="text-slate-500" />
-                      <input
-                        type="text"
-                        value={searchKeyword}
-                        onChange={(e) => setSearchKeyword(e.target.value)}
-                        placeholder={t.searchTypeKeyword}
-                        className="bg-transparent w-full text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none"
-                        autoFocus
-                      />
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-2 px-1">
-                      {t.searchMatches}: <span className="text-red-400 font-bold">{searchResults.length}</span>
-                    </div>
-                  </div>
-                  <div className="max-h-72 overflow-y-auto custom-scrollbar p-2 space-y-1">
-                    {!searchKeyword.trim() ? (
-                      <div className="text-xs text-slate-500 px-2 py-3">{t.searchTypeKeyword}</div>
-                    ) : searchResults.length === 0 ? (
-                      <div className="text-xs text-slate-500 px-2 py-3">{t.searchNoMatches}</div>
-                    ) : (
-                      searchResults.map((item) => (
-                        <div
-                          key={item.id}
-                          onDoubleClick={() => {
-                            setActiveNoteId(item.noteId);
-                            setViewMode('notes');
-                            setSearchOpen(false);
-                            if (item.field === 'content') {
-                              setTimeout(() => editorRef.current?.focus(), 80);
-                            }
-                          }}
-                          className="p-2 rounded-lg border border-slate-800 bg-slate-950/70 hover:bg-slate-800/70 transition-colors cursor-default"
-                        >
-                          <div className="text-[11px] text-slate-400 mb-1">
-                            {t.searchNoteLabel}: <span className="text-slate-200 font-bold">{highlightKeyword(item.noteTitle, searchKeyword)}</span>
-                            <span className="mx-1.5 text-slate-600">|</span>
-                            <span className="text-rose-300">{item.field === 'title' ? t.searchTitleHit : t.searchContentHit}</span>
-                          </div>
-                          <div className="text-xs text-slate-200 leading-relaxed">{highlightKeyword(item.snippet, searchKeyword)}</div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            {(viewMode==='notes'||viewMode==='timeline')&&<button className="chat-shortcut" type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{
+              if(viewMode==='notes'&&activeNote){
+                const sel=window.getSelection();
+                const text=sel&&editorRef.current?.contains(sel.anchorNode)&&editorRef.current?.contains(sel.focusNode)?sel.toString().trim():'';
+                askAbout(text?[]:['note:'+activeNote.id],'',text);
+              }else if(viewMode==='timeline'&&tasks.length)askAbout(tasks.map(t=>'task:'+t.id));
+              else openWorkspace('chat');
+            }}>{lang.startsWith('zh')?'问 AI':'Ask AI'}</button>}
+            <button className="simple-jump category-jump" title="功能导航" aria-label="功能导航" onClick={()=>openFind('>')}><LayoutGrid size={16}/><span>{lang.startsWith('zh')?'功能导航':'Features'}</span></button>
+            <button className="simple-jump" title="快速查找 (Ctrl / ⌘ + K)" aria-label="快速查找" onClick={()=>openFind()}><Search size={15}/><span>{lang.startsWith('zh')?'快速查找':'Quick find'}</span><kbd>{/Mac|iPhone/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button>
             {/* Language Switcher */}
             <div className="relative">
-                <button onClick={() => setLangOpen(!langOpen)} className="p-2 rounded-xl text-slate-500 hover:bg-slate-800 transition-all flex items-center gap-1">
+                <button aria-label="切换语言" title={lang} onClick={() => setLangOpen(!langOpen)} className="p-2 rounded-xl text-slate-500 hover:bg-slate-800 transition-all flex items-center gap-1">
                     <Globe size={18}/>
-                    <span className="text-[10px] font-bold uppercase">{lang}</span>
+                    
                 </button>
                 {langOpen && (
                     <div className="absolute top-full right-0 mt-2 w-32 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-[200] flex flex-col py-1">
@@ -4652,15 +4617,23 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
           </div>
         </header>
 
+        <WorkspaceTabs zh={lang.startsWith('zh')} active={destination} onSelect={visit}/>
         <div className="flex-1 overflow-hidden p-2 md:p-6 relative">
+          <WorkspaceChat panel={chatPanel} key={ownerId} active={chatActive} shelf={chatShelf} onTitle={setThreadName} onReturn={finishSidebarAction} request={chatRequest} live={liveModels} notes={notes} tasks={tasks}
+            folders={folders} notebooks={notebooks} current={activeNoteId} onModels={()=>openWorkspace('models')}
+            onCapture={storeCapture} onOpenNote={openFile} onOpenAsset={openAsset}/>
           {viewMode === 'notes' && activeNote ? (
             <div className="h-full flex flex-col gap-4 relative">
               <div className={`flex-1 flex flex-col bg-slate-950 rounded-[20px] md:rounded-[32px] border border-slate-900 overflow-hidden shadow-2xl relative`}>
-                <div className="p-4 border-b border-slate-900 bg-slate-900/10 flex items-center justify-between">
+                <div className="simple-note-head p-4 border-b border-slate-900 bg-slate-900/10 flex items-center justify-between">
+                  <FileKind path={folderTrail(folders,activeNote.parentId).map(f=>f.name).join('/')+'/'+activeNote.title} kind={activeNote.type==='handwriting'?'手写':activeNote.type==='mindmap'?'导图':''} size={20}/>
                   <input type="text" value={activeNote.title} onChange={(e) => updateNote(activeNote.id, { title: e.target.value })} className="bg-transparent text-lg md:text-xl font-black focus:outline-none w-full text-white placeholder:text-slate-800" placeholder={t.untitled} />
+                  {activeNote.type==='text'&&<button type="button" aria-expanded={formatVisible} className="note-tool" onMouseDown={e=>e.preventDefault()} onClick={()=>setFormatVisible(!formatVisible)} title="格式、公式与符号" aria-label="格式工具">Aa</button>}
+                  <NoteLinks note={activeNote} notes={notes} open={openFile} search={openFind} graph={graph}/>
+
                 </div>
 
-                {activeNote.type === 'text' && (
+                {activeNote.type === 'text' && formatVisible && (
                   <div className="px-4 py-3 border-b border-slate-900 bg-slate-900/20 flex flex-wrap items-center gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <ScrollDropdown icon={<TypeIcon size={14}/>} type="font" options={FONT_FAMILIES(t)} onChange={(val: string) => applyLocalStyle('font', val)} label={t.font} />
@@ -4897,7 +4870,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
                              <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">{t.formatFile} ({previewType === 'markdown' ? 'Markdown' : 'LaTeX'})</span>
                              <div className="flex items-center gap-2">
                                 <button onClick={() => setIsSplitView(false)} className="md:hidden text-slate-500"><X size={14}/></button>
-                                <button onClick={handlePreviewDownload} className="flex items-center gap-1 text-[10px] text-green-400 font-bold hover:text-green-300">
+                                {previewType === 'markdown' && <button type="button" onClick={() => void handleRefineMarkdown()} className="text-[10px] text-indigo-300 font-bold hover:text-white">{lang.startsWith('zh') ? 'AI 润色' : 'AI refine'}</button>}
+                                 <button onClick={handlePreviewDownload} className="flex items-center gap-1 text-[10px] text-green-400 font-bold hover:text-green-300">
                                     <Download size={12} /> {t.download} {previewType === 'markdown' ? '.md' : '.tex'}
                                 </button>
                              </div>
@@ -4965,68 +4939,17 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
               </div>
             </div>
           ) : viewMode === 'graph' ? (
-            <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">Loading graph...</div>}>
-              <GraphView notes={notes} onNoteSelect={(id) => { setActiveNoteId(id); setViewMode('notes'); }} />
+            <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">{lang.startsWith('zh')?'正在打开关系图…':'Loading graph…'}</div>}>
+              <GraphView zh={lang.startsWith('zh')} notes={notes} onNoteSelect={openFile} />
             </Suspense>
           ) : viewMode === 'timeline' ? (
             <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500">Loading timeline...</div>}>
-              <ProjectTimeline tasks={tasks} onAddTask={handleAddTask} onUpdateTask={handleUpdateTask} onDeleteTask={handleDeleteTask} t={t} />
+              <ProjectTimeline tasks={tasks} onAddTask={handleAddTask} onUpdateTask={handleUpdateTask} onDeleteTask={handleDeleteTask} onImportTasks={handleImportTasks} notes={notes} lang={lang} t={t} />
             </Suspense>
           ) : viewMode === 'settings' ? (
-            <div className="h-full overflow-y-auto p-5 md:p-8">
-              <div className="max-w-4xl mx-auto space-y-4">
-                <button
-                  type="button"
-                  onClick={handleAiWorkspaceUpgrade}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full border text-sm font-bold transition-colors ${
-                    aiWorkspaceUnlocked
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
-                      : 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-                  }`}
-                >
-                  {aiWorkspaceUnlocked ? <Unlock size={18} /> : <Lock size={18} />}
-                  <span>{t.aiWorkspaceUpgradePay}</span>
-                </button>
-                {!aiWorkspaceUnlocked && (
-                  <div className="text-sm text-slate-400 font-semibold">{t.aiWorkspaceFeatureLocked}</div>
-                )}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <button
-                    type="button"
-                    disabled={!aiWorkspaceUnlocked}
-                    className={`text-left rounded-2xl border p-5 transition-colors ${
-                      aiWorkspaceUnlocked
-                        ? 'border-cyan-500/40 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/20'
-                        : 'border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed'
-                    }`}
-                  >
-                    <div className={`text-base font-black ${aiWorkspaceUnlocked ? 'text-cyan-100' : 'text-slate-600'}`}>{t.aiWorkspacePersonalKb}</div>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!aiWorkspaceUnlocked}
-                    className={`text-left rounded-2xl border p-5 transition-colors ${
-                      aiWorkspaceUnlocked
-                        ? 'border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-100 hover:bg-fuchsia-500/20'
-                        : 'border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed'
-                    }`}
-                  >
-                    <div className={`text-base font-black ${aiWorkspaceUnlocked ? 'text-fuchsia-100' : 'text-slate-600'}`}>{t.aiWorkspaceMagicSummary}</div>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!aiWorkspaceUnlocked}
-                    className={`text-left rounded-2xl border p-5 transition-colors ${
-                      aiWorkspaceUnlocked
-                        ? 'border-violet-500/40 bg-violet-500/10 text-violet-100 hover:bg-violet-500/20'
-                        : 'border-slate-800 bg-slate-900/35 text-slate-500 cursor-not-allowed'
-                    }`}
-                  >
-                    <div className={`text-base font-black ${aiWorkspaceUnlocked ? 'text-violet-100' : 'text-slate-600'}`}>{t.aiWorkspaceCollab}</div>
-                  </button>
-                </div>
-              </div>
-            </div>
+              <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-500" role="status">{lang.startsWith('zh')?'加载中…':'Loading…'}</div>}>
+                {aiWorkspaceModule==='chat'?null:(aiWorkspaceModule==='projects'||aiWorkspaceModule==='discover')?<ProjectBrowser panel={discoverPanel} onPanelUsed={()=>setDiscoverPanel(null)} explore={aiWorkspaceModule==='discover'} dock={dock} onBrowse={other=>openWorkspace(other?'discover':'projects')} key={workspaceLinkRevision} notes={notes} folders={folders} notebooks={notebooks} onCreate={createRepo} onImport={importProject} onAdd={storeCapture} onAsk={askAbout} onOpen={openFile} onAsset={openAsset} onFolder={createKnowledgeCategory}/>:aiWorkspaceModule==='models'?<ModelHub live={liveModels} data={hubData} onChange={updateHub}/>:<AgentVault dock={dock} newText={newText} graph={graph} key={aiWorkspaceModule + ':' + workspaceLinkRevision} initialMode={aiWorkspaceModule} initialAssetId={assetFocus} onWorkspaceMode={openWorkspace} onOpenAsset={openAsset} knowledgeTitle={t.aiWorkspacePersonalKb} notes={notes} folders={folders} notebooks={notebooks} onCreateNotebook={createKnowledgeNotebook} onCreateCategory={createKnowledgeCategory} onUpdateNoteMeta={updateKnowledgeMeta} onOpenNote={openFile} onCapture={storeCapture} onAsk={askAbout} />}
+              </Suspense>
           ) : <div className="h-full flex items-center justify-center text-slate-800"><Book size={120} className="opacity-10 animate-pulse" /></div>}
         </div>
       </main>
@@ -5034,7 +4957,8 @@ const App: React.FC<AppProps> = ({ initialWorkspace, onWorkspaceChange, userDisp
       {/* Portals for Excel Blocks */}
       {blockPortals}
 
-      {isProcessing && <div className="fixed inset-0 bg-slate-950/90 backdrop-blur-2xl z-[200] flex items-center justify-center"><div className="bg-slate-900 p-12 rounded-[40px] border border-slate-800 flex flex-col items-center gap-6"><div className="w-16 h-16 border-4 border-indigo-600/20 border-t-indigo-500 rounded-full animate-spin" /><p className="text-white font-black tracking-widest text-[10px] uppercase animate-pulse">{t.loading}</p></div></div>}
+      {storageUpgradeOpen && <StorageUpgrade lang={lang} status={storageStatus} loading={storageStatusLoading} statusError={storageStatusError} localUsedBytes={totalStorageBytes} onRefresh={refreshStorageStatus} onClose={()=>setStorageUpgradeOpen(false)}/>}
+      {isProcessing && <div className="fixed inset-0 bg-slate-950/90 backdrop-blur-2xl z-[200] flex items-center justify-center"><div className="bg-slate-900 p-12 rounded-[40px] border border-slate-800 flex flex-col items-center gap-6"><BrandMark size={84} running/><p className="text-white font-black tracking-widest text-[10px] uppercase animate-pulse">{t.loading}</p></div></div>}
     </div>
   );
 };
